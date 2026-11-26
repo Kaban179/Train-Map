@@ -1,0 +1,15 @@
+{
+  "AGENTS.md": "8c119bf5450327352c9eec85d9c653a4e4e071bcff480e968547ef06960757d8",
+  "README.md": "2f2dfec9ea493e0389c218247db6ad4e8933000d6b49948a32a89a98ff3817c4",
+  "docs/PROJECT_PLAN.md": "d87419a927aaaf222bf7ad6d24f879ed62ffe4d407ec98f191f112101dfe6cfa",
+  "docs/research-sources.md": "49584f4f4b33a85763fc3ce8812a55a670816006865a3d2bb57da4a790f4d870",
+  "docs/COVERAGE.md": "299c5e05f5901bb4c5ab0a4c63b8091c23b29e4e0ca05a1de3bc16c7966d57a4",
+  "src/rail_tracker/quota.py": "01eede9d3106bfb57ec52643f26babdd2d96a84844a0933988423f71b7eaf0fb",
+  "src/rail_tracker/schedule_probe.py": "d5075b30f137f025b83712bfedf607ddc9df41a77d1f7d907a976faeca8457f1",
+  "tools/probe_yandex.py": "412efdf73b6213c44cc7f008cc8c455d3a918330d0ac79fd82f6612b32df279b",
+  "tests/test_quota.py": "069c82c112cadf9bc1d2f19749838df18342f61a98905accb497ff64daf3131a",
+  "tests/test_schedule_probe.py": "7101cbaa7f3a49bd3c077df760cc22a7fee3279cc173e3f81ae6bcf6286450d6",
+  "tests/fixtures/yandex_synthetic_plan.json": "149c5d252aa3faaac7e70abee7d0c3064fc4501a6691d3837343562257bc0c48",
+  "research/yandex_probe/measurement_status.json": "fc3464d6d4e83999b84f62f836d92a6775314fefd9e6768f02bec9830a890f7f",
+  "research/yandex_probe/local_checks.json": "9d7bcbd2f2a025a068d6c1be465184497a630011ca4d0138a9b0e3ba81a643b7"
+}

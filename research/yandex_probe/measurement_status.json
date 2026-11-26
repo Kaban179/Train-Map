@@ -1,0 +1,39 @@
+{
+  "stage": 2,
+  "as_of_local_date": "2026-11-26",
+  "usage": "personal",
+  "cache_policy": "owner_configured_user_assumption",
+  "stage_verdict": "IN_PROGRESS",
+  "measurement_state": "first_live_batch_complete",
+  "key_configured": true,
+  "key_authentication_verified": true,
+  "live_http_attempts_this_stage": 50,
+  "successful_http_responses": 50,
+  "quota": {
+    "daily": 500,
+    "working": 400,
+    "reserve": 100,
+    "used": 50,
+    "remaining_total": 450,
+    "remaining_working": 350,
+    "first_batch_remaining": 0
+  },
+  "D": 38,
+  "T": 10,
+  "S": 2,
+  "f": null,
+  "Q_cold": null,
+  "Q_regular": null,
+  "measured_station_count": 3,
+  "measured_dates": [
+    "2026-11-26",
+    "2026-11-27",
+    "2026-11-28",
+    "2026-11-29"
+  ],
+  "schedule_pages_complete_for_sample": true,
+  "coverage_confirmed": false,
+  "cache_ttl_seconds": null,
+  "contains_schedule_payload": false,
+  "contains_credentials": false
+}

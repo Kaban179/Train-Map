@@ -1,0 +1,6 @@
+{
+  "normal": {"generated_at":"2026-11-26T12:00:00Z", "next_cursor":null, "positions":[{"journey_id":"j1", "geometry_id":"g1", "geometry_version":"v1", "calculated_at":"2026-11-26T12:00:00Z", "coordinates":[37.6,55.8], "missing_reason":null, "method":"schedule_estimate", "source_observed_at":null, "source_received_at":null, "source":"yandex", "stale":false}]},
+  "no_data": {"generated_at":"2026-11-26T12:00:00Z", "next_cursor":null, "positions":[{"journey_id":"j1", "geometry_id":"g1", "geometry_version":"v1", "calculated_at":"2026-11-26T12:00:00Z", "coordinates":null, "missing_reason":"no_data", "method":null, "source_observed_at":null, "source_received_at":null, "source":"yandex", "stale":true}]},
+  "error": {"code":"not_found", "message":"Journey not found", "request_id":"example-1"},
+  "access_denied": {"code":"unauthorized", "message":"Authentication required", "request_id":"example-2"}
+}

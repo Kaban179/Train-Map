@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rail Tracker — техническая проверка</title>
+<style>body{font:16px system-ui;margin:24px;max-width:1100px}svg{width:100%;height:450px;background:#f1f4f7;border:1px solid #ccd}pre{white-space:pre-wrap;overflow-wrap:anywhere}input{padding:6px}circle{stroke:#fff;stroke-width:2}label{display:block;margin:12px 0}</style>
+<h1>Техническая проверка маршрутов</h1>
+<p>Схема геометрии без картографической подложки. Позиции поездов — оценка, не GPS. Синтетический маршрут не изображает реальные рельсы.</p>
+<label>API Bearer token (в памяти страницы): <input id="token" type="password" autocomplete="off"></label>
+<button id="refresh">Обновить</button>
+<p id="status" role="status">Загрузка…</p>
+<svg id="map" viewBox="0 0 1000 450" aria-label="Геометрия маршрутов и позиции поездов"></svg>
+<pre id="output"></pre>
+<script>
+const svg=document.querySelector('#map'),status=document.querySelector('#status'),ns='http://www.w3.org/2000/svg';
+let busy=false;
+async function get(path){
+  const token=document.querySelector('#token').value;
+  const response=await fetch(path,{headers:token?{Authorization:'Bearer '+token}:{},signal:AbortSignal.timeout(10000)});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  return response.json();
+}
+function element(tag,attributes){const item=document.createElementNS(ns,tag);for(const [key,value]of Object.entries(attributes))item.setAttribute(key,value);return item;}
+async function refresh(){
+  if(busy)return;busy=true;
+  try{
+    const [routes,snapshot]=await Promise.all([get('/api/v1/routes?limit=100'),get('/api/v1/positions?limit=100')]);
+    const points=routes.flatMap(route=>route.coordinates);
+    svg.replaceChildren();
+    if(points.length){
+      let minX=180,maxX=-180,minY=90,maxY=-90;
+      for(const [x,y]of points){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
+      const cosine=Math.cos((minY+maxY)*Math.PI/360);
+      const scale=Math.min(940/Math.max((maxX-minX)*cosine,0.001),390/Math.max(maxY-minY,0.001));
+      const project=p=>[30+(p[0]-minX)*cosine*scale,420-(p[1]-minY)*scale];
+      for(const route of routes){svg.append(element('polyline',{points:route.coordinates.map(project).map(p=>p.join(',')).join(' '),fill:'none',stroke:route.geometry_source==='synthetic'?'#a76f00':'#315c8c','stroke-width':2}));}
+      for(const feature of snapshot.features){
+        const p=feature.properties,[cx,cy]=project(feature.geometry.coordinates);
+        const marker=element('circle',{cx,cy,r:7,fill:p.kind==='synthetic'?'#b36b00':p.stale?'#777':'#2865ba'});
+        const title=element('title',{});title.textContent=p.trip_id+' | '+p.kind+' | stale='+p.stale;marker.append(title);svg.append(marker);
+      }
+    }
+    status.textContent='Снимок: '+snapshot.calculated_at+'; поездов: '+snapshot.features.length+'. Обновление каждые 15 с; максимум 100 поездов.';
+    document.querySelector('#output').textContent=JSON.stringify(snapshot,null,2);
+  }catch(error){status.textContent='Обновление не удалось: '+error.message+'. Предыдущий снимок устарел; движение не продолжается.';}
+  finally{busy=false;}
+}
+document.querySelector('#refresh').onclick=refresh;
+refresh();setInterval(refresh,15000);
+</script>
+</html>

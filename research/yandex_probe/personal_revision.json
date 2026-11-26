@@ -1,0 +1,12 @@
+{
+  "docs/COVERAGE.md": "df8cb6c9436ba8cb3a840b3fa8c2ca7db1d2e955338331584dd0806a45f919e4",
+  "docs/PROJECT_PLAN.md": "a2ac026fd4560e17aace99610a24973c6999f846f96ceba181219d05fc2feafc",
+  "docs/research-sources.md": "968666ca0b22c46e91a9781993f503513f6dfc26a14c087dc77578c65e49211c",
+  "docs/CONTRACTS.md": "b94e23b32a2eab066964315b911e1418e5294d2fe5b8a7d3ee6892644d82bfd7",
+  "README.md": "84309045f3138bc48bbdab76d07a62e396c167e1ecb97df951642ce78b5e805d",
+  "src/rail_tracker/schedule_probe.py": "7617d577f012b5f3d12f0671a4f12b511974b2cca7eb6444639257ade72577a2",
+  "src/rail_tracker/quota.py": "f359c7e21d5e4bebef0518094e3cb4ad90831203b43058cb42164e52602c43f7",
+  "tools/probe_yandex.py": "1ec9e2432e6b2b18f640d74d1104c2ce3e6e10557a3834e6193aa48982d5c00b",
+  "tests/test_schedule_probe.py": "accabf004a8e806ac726e7fefad59b86a4ae794bed6d69ec8a2d74e48087e959",
+  "tests/test_quota.py": "069c82c112cadf9bc1d2f19749838df18342f61a98905accb497ff64daf3131a"
+}

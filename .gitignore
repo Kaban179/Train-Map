@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+.env
+data/
+.deps/
+
+.env.*
+!.env.example
+research/rzd_probe/deps/
+research/rzd_probe/runs/
+research/rzd_probe/REPORT.md
+research/rzd_probe/

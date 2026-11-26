@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      RAIL_DB_PATH: /data/rail.db
+      RAIL_API_TOKEN: ${RAIL_API_TOKEN:-}
+      YANDEX_API_KEY: ${YANDEX_API_KEY:-}
+    volumes:
+      - rail-data:/data
+volumes:
+  rail-data:

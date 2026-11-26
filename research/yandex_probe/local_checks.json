@@ -1,0 +1,17 @@
+{
+  "live_http_attempts": 0,
+  "tests": {
+    "command": "PYTHONPATH=src; python -m pytest tests -q",
+    "passed": 43,
+    "warnings": 1,
+    "duration_seconds": 8.87,
+    "scope": "tests/ only; mock transports; outside Windows sandbox"
+  },
+  "stage2_tests": {
+    "passed": 14,
+    "scope": "offline/synthetic only"
+  },
+  "contract_generation_check": "PASS",
+  "plan_cli": "PASS; synthetic station manifest; real metrics null",
+  "runtime_target_api_tested": false
+}
