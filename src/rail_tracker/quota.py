@@ -13,6 +13,10 @@ class QuotaLedger:
         with sqlite3.connect(self.path) as db:
             db.execute("CREATE TABLE IF NOT EXISTS quota (id INTEGER PRIMARY KEY CHECK(id=1), starts TEXT NOT NULL, ends TEXT NOT NULL, used INTEGER NOT NULL, blocked_until TEXT, batch_used INTEGER NOT NULL DEFAULT 0, batch_limit INTEGER NOT NULL DEFAULT 50)")
             columns = {row[1] for row in db.execute("PRAGMA table_info(quota)")}
+            if "approved_ceiling" not in columns:
+                db.execute("ALTER TABLE quota ADD COLUMN approved_ceiling INTEGER NOT NULL DEFAULT 400")
+            if "reserve_reason" not in columns:
+                db.execute("ALTER TABLE quota ADD COLUMN reserve_reason TEXT")
             if "batch_limit" not in columns:
                 db.execute("ALTER TABLE quota ADD COLUMN batch_limit INTEGER NOT NULL DEFAULT 50")
 
@@ -30,15 +34,15 @@ class QuotaLedger:
         now = _time(now or datetime.now(timezone.utc))
         with sqlite3.connect(self.path, timeout=30) as db:
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute("SELECT starts, ends, used, blocked_until, batch_used, batch_limit FROM quota WHERE id=1").fetchone()
+            row = db.execute("SELECT starts, ends, used, blocked_until, batch_used, batch_limit, approved_ceiling FROM quota WHERE id=1").fetchone()
             if not row:
                 raise QuotaError("unknown quota window or usage")
-            start, end, used, blocked, batch, batch_limit = row
+            start, end, used, blocked, batch, batch_limit, ceiling = row
             if not _time(start) <= now < _time(end):
                 raise QuotaError("quota window unknown or expired")
             if blocked and now < _time(blocked):
                 raise QuotaError("provider requested backoff")
-            if used >= 400 or batch >= batch_limit:
+            if used >= ceiling or batch >= batch_limit:
                 raise QuotaError("budget or batch exhausted")
             db.execute("UPDATE quota SET used=used+1, batch_used=batch_used+1 WHERE id=1")
             return used + 1
@@ -50,23 +54,40 @@ class QuotaLedger:
             raise QuotaError("invalid approval")
         with sqlite3.connect(self.path, timeout=30) as db:
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute("SELECT starts, ends, used, blocked_until, batch_used, batch_limit FROM quota WHERE id=1").fetchone()
+            row = db.execute("SELECT starts, ends, used, blocked_until, batch_used, batch_limit, approved_ceiling FROM quota WHERE id=1").fetchone()
             if not row:
                 raise QuotaError("unknown quota")
-            start, end, used, blocked, batch, limit = row
+            start, end, used, blocked, batch, limit, ceiling = row
             if not _time(start) <= now < _time(end) or (blocked and now < _time(blocked)):
                 raise QuotaError("window or backoff blocks approval")
-            if used != expected_used or batch != limit or amount > 400 - used:
+            if used != expected_used or batch != limit or amount > ceiling - used:
                 raise QuotaError("usage changed, batch incomplete, or insufficient remaining budget")
             db.execute("UPDATE quota SET batch_used=0, batch_limit=? WHERE id=1", (amount,))
 
+    def approve_reserve(self, expected_used, limit, reason, now=None):
+        """Record explicit one-window reserve authorization without resetting usage."""
+        now = _time(now or datetime.now(timezone.utc))
+        if (type(expected_used) is not int or limit != 500 or type(limit) is not int
+                or reason != "user-2026-11-27"):
+            raise QuotaError("invalid reserve approval")
+        with sqlite3.connect(self.path, timeout=30) as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT starts, ends, used, blocked_until, approved_ceiling FROM quota WHERE id=1").fetchone()
+            if not row:
+                raise QuotaError("unknown quota")
+            start, end, used, blocked, ceiling = row
+            if (not _time(start) <= now < _time(end) or used != expected_used
+                    or ceiling != 400 or (blocked and now < _time(blocked))):
+                raise QuotaError("window, usage or provider state changed")
+            db.execute("UPDATE quota SET approved_ceiling=?, reserve_reason=? WHERE id=1", (limit, reason))
+
     def snapshot(self):
         with sqlite3.connect(self.path) as db:
-            row = db.execute("SELECT used, batch_used, batch_limit, blocked_until FROM quota WHERE id=1").fetchone()
+            row = db.execute("SELECT used, batch_used, batch_limit, blocked_until, approved_ceiling FROM quota WHERE id=1").fetchone()
         if not row:
             raise QuotaError("unknown quota window or usage")
-        used, batch, limit, blocked = row
-        return {"used": used, "remaining": max(0, 400-used), "batch_remaining": max(0, limit-batch), "blocked": bool(blocked)}
+        used, batch, limit, blocked, ceiling = row
+        return {"used": used, "remaining": max(0, ceiling-used), "approved_ceiling": ceiling, "batch_remaining": max(0, limit-batch), "blocked": bool(blocked)}
 
     def block_until(self, until):
         until = _time(until).isoformat()

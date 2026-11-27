@@ -1,0 +1,14 @@
+{
+  "README.md": "b79556042dac3619305cb42da99c7428ae856fb13ecdf3b1910f546dc0361fae",
+  "docs/COVERAGE.md": "bd7ef34179057e3de7ab60491884fbf8a17483f57ad2a7cfa958426e028aaa1b",
+  "docs/PROJECT_PLAN.md": "7364aee3e461c6712475162feb1b196cf197f23f4bbcc68e5f86898880e7f0e3",
+  "docs/verification.md": "98826737310dd47d49ba9b07cc4eac0e7088cf6b636e7a096c009866290d58eb",
+  "research/yandex_probe/analysis.json": "5c29a9d6f23e0fb3cb0fd30d96a2b1913aba65156b7d33e445d9a9328120ab4a",
+  "research/yandex_probe/measurement_status.json": "e89c5ad162e6d40d5d2f59863f423976716d9038711d3d54e67538711a305a74",
+  "src/rail_tracker/quota.py": "173e60f7cda3f332bdf5bdfab138441610c09c3022d433b625c28582c578931c",
+  "tests/test_analyze_coverage.py": "1a4b342461c13bdbab1c63b76b55eac3ca7feb1e64ec48b59646b9601b258a41",
+  "tests/test_check_quota_limit.py": "049b3acc26c1aaff32cdb7174520ea86860b71cc9014ede7059524668245eaa3",
+  "tests/test_quota.py": "e906ca6eccf55f215257c95b6831fcbbf3bd6db0b9a011e54e2d3beac1e43392",
+  "tools/analyze_coverage.py": "3e602fbb8059f746fa4a033372ae9277374af3f6c7a32d312f99d50b6e678ae9",
+  "tools/check_quota_limit.py": "94a32a7935c59758d65aa3421fea5b9ccf8f8cda86d2ce214093ff5211b46ceb"
+}
