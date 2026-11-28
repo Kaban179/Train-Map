@@ -1,0 +1,146 @@
+import asyncio
+from datetime import date, datetime, timezone, timedelta
+import json
+
+import httpx
+import pytest
+
+from rail_tracker.public_api import create_app
+from rail_tracker.public_store import PublicStore
+from rail_tracker.public_geometry import GeometryCatalog, coordinates_checksum, load_catalog
+from rail_tracker.positioning import distance
+from rail_tracker.public_normalize import normalize_thread
+from rail_tracker.public_collector import ProductionLedger, collect
+from rail_tracker.quota import QuotaLedger
+from rail_tracker.schedule_probe import ProbeClient
+
+
+def test_public_api_snapshot_and_cursor(tmp_path):
+    store = PublicStore(tmp_path / 'public.db')
+    now = datetime.now(timezone.utc)
+    def journey(identifier):
+        return dict(id=identifier, corridor_id='c', service_date='2026-01-01', origin_timezone='UTC', train_number='1', category='train', schedule_revision='r', geometry_id=None, geometry_version=None, stops=[])
+    store.publish([journey('a'), journey('b')], now)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app(store)), base_url='http://test') as client:
+            first = await client.get('/api/v1/public/journeys', params={'corridor_id': 'c', 'limit': 1})
+            assert first.status_code == 200
+            assert first.json()['journeys'][0]['id'] == 'a'
+            cursor = first.json()['next_cursor']
+            second = await client.get('/api/v1/public/journeys', params={'corridor_id': 'c', 'cursor': cursor})
+            assert [j['id'] for j in second.json()['journeys']] == ['b']
+            assert (await client.get('/api/v1/public/journeys', params={'corridor_id': 'other', 'cursor': cursor})).status_code == 409
+            pos = await client.get('/api/v1/public/positions', params={'corridor_id': 'c', 'limit': 1})
+            assert pos.json()['positions'][0]['missing_reason'] == 'insufficient_geometry'
+            next_pos = await client.get('/api/v1/public/positions', params={'corridor_id': 'c', 'cursor': pos.json()['next_cursor']})
+            assert next_pos.json()['generated_at'] == pos.json()['generated_at']
+            assert (await client.get('/api/v1/public/positions', params={'corridor_id': 'c', 'at': '2026-01-01T00:00:00'})).status_code == 422
+            assert (await client.get('/api/v1/owner/status')).status_code == 404
+            store.publish([journey('a')], now)
+            assert (await client.get('/api/v1/public/journeys', params={'corridor_id': 'c', 'cursor': cursor})).status_code == 409
+    asyncio.run(run())
+
+
+def topology(coords):
+    ids = [str(i) for i in range(len(coords))]
+    return {'ordered_nodes': ids, 'nodes': dict(zip(ids, coords)), 'edges': list(zip(ids, ids[1:]))}
+
+
+def test_catalog_rejects_discontinuity_checksum_and_length():
+    coords = [(37.0, 55.0), (37.001, 55.0)]
+    base = dict(id='g', version='v', coordinates=coords, length_m=distance(*coords), provenance='osm', license='ODbL', imported_at=datetime(2026, 1, 1, tzinfo=timezone.utc), checksum=coordinates_checksum(coords), verified=True)
+    with pytest.raises(ValueError): GeometryCatalog([base])
+    broken = topology(coords)
+    broken['edges'] = []
+    with pytest.raises(ValueError): GeometryCatalog([base], topology={('g', 'v'): broken})
+    base.update(coordinates=coords, length_m=distance(*coords), checksum='bad')
+    with pytest.raises(ValueError): GeometryCatalog([base], topology={('g', 'v'): topology(coords)})
+    base.update(checksum=coordinates_checksum(coords), length_m=1)
+    with pytest.raises(ValueError): GeometryCatalog([base], topology={('g', 'v'): topology(coords)})
+
+
+def test_reviewed_geometry_and_schedule_over_http(tmp_path):
+    store = PublicStore(tmp_path / 'geometry.db')
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    stops = [dict(station_id='a', sequence=0, timezone='UTC', kind='stop', chainage_m=0, arrival_utc='2026-01-01T00:00:00Z', departure_utc='2026-01-01T00:10:00Z'), dict(station_id='b', sequence=1, timezone='UTC', kind='stop', chainage_m=1000, arrival_utc='2026-01-01T00:20:00Z', departure_utc='2026-01-01T00:25:00Z')]
+    j = dict(id='a', corridor_id='c', service_date='2026-01-01', origin_timezone='UTC', train_number='1', category='train', schedule_revision='r', geometry_id='g', geometry_version='v', stops=stops)
+    store.publish([j], datetime.now(timezone.utc))
+    coordinates = [(37.0, 55.0), (37.005, 55.0), (37.01, 55.0), (37.015, 55.0)]
+    length = sum(distance(a, b) for a, b in zip(coordinates, coordinates[1:]))
+    stops[1]['chainage_m'] = length
+    store.publish([j], datetime.now(timezone.utc))
+    geometry = dict(id='g', version='v', coordinates=coordinates, length_m=length, provenance='osm', license='ODbL', imported_at=now, checksum=coordinates_checksum(coordinates), verified=True)
+    proof = {'evidence': 'synthetic reviewed test', 'stops': [{'station_id': 'a', 'sequence': 0, 'chainage_m': 0}, {'station_id': 'b', 'sequence': 1, 'chainage_m': length}]}
+    catalog = GeometryCatalog([geometry], {'a': ('g', 'v')}, {('g', 'v'): topology(coordinates)}, {'a': proof})
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app(store, catalog)), base_url='http://test') as client:
+            assert (await client.get('/api/v1/public/geometries/g', params={'version': 'v'})).status_code == 200
+            dwell = await client.get('/api/v1/public/positions', params={'corridor_id': 'c', 'at': '2026-01-01T00:05:00Z'})
+            moving = await client.get('/api/v1/public/positions', params={'corridor_id': 'c', 'at': '2026-01-01T00:15:00Z'})
+            assert dwell.json()['positions'][0]['coordinates'] == [37, 55]
+            assert moving.json()['positions'][0]['coordinates'][0] > 37
+            assert moving.json()['positions'][0]['method'] == 'schedule_estimate'
+    asyncio.run(run())
+
+
+def test_empty_store_is_safe(tmp_path):
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app(PublicStore(tmp_path / 'empty.db'))), base_url='http://test') as client:
+            response = await client.get('/api/v1/public/status')
+            assert response.status_code == 503
+            assert set(response.json()) == {'code', 'message', 'request_id'}
+    asyncio.run(run())
+
+
+def test_normalized_thread_reviewed_binding_to_http(tmp_path):
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    raw = {'uid': 'u', 'number': '1', 'transport_type': 'train', 'start_date': '2026-01-01', 'stops': [
+        {'station': {'code': 'a'}, 'arrival': None, 'departure': '2026-01-01 00:00:00'},
+        {'station': {'code': 'b'}, 'arrival': '2026-01-01 00:20:00', 'departure': None}]}
+    journey = normalize_thread(raw, service_date=date(2026, 1, 1), origin_timezone='UTC', corridor_id='c').journey
+    assert journey.stops[0].chainage_m is None
+    coordinates = [(37.0, 55.0), (37.001, 55.0)]
+    length = distance(*coordinates)
+    geometry = dict(id='g', version='v', coordinates=coordinates, length_m=length, provenance='osm', license='ODbL', imported_at=now, checksum=coordinates_checksum(coordinates), verified=True)
+    proof = {'evidence': 'synthetic reviewed test', 'stops': [{'station_id': 'a', 'sequence': 0, 'chainage_m': 0}, {'station_id': 'b', 'sequence': 1, 'chainage_m': length}]}
+    catalog = GeometryCatalog([geometry], {journey.id: ('g', 'v')}, {('g', 'v'): topology(coordinates)}, {journey.id: proof})
+    bound = catalog.bind_journey(journey)
+    store = PublicStore(tmp_path / 'bound.db')
+    store.publish([bound], datetime.now(timezone.utc))
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app(store, catalog)), base_url='http://test') as client:
+            response = await client.get('/api/v1/public/positions', params={'corridor_id': 'c', 'at': '2026-01-01T00:10:00Z'})
+            assert response.json()['positions'][0]['coordinates'][0] == pytest.approx(37.0005)
+    asyncio.run(run())
+
+
+def test_collector_configured_binding_to_api(tmp_path):
+    now = datetime.now(timezone.utc)
+    raw = {'uid': 'u', 'number': '1', 'transport_type': 'train', 'start_date': '2026-01-01', 'stops': [
+        {'station': {'code': 'a'}, 'arrival': None, 'departure': '2026-01-01 00:00:00'},
+        {'station': {'code': 'b'}, 'arrival': '2026-01-01 00:20:00', 'departure': None}]}
+    journey = normalize_thread(raw, service_date=date(2026, 1, 1), origin_timezone='UTC', corridor_id='c').journey
+    coords = [(37.0, 55.0), (37.001, 55.0)]
+    length = distance(*coords)
+    geometry = dict(id='g', version='v', coordinates=coords, length_m=length, provenance='osm', license='ODbL', imported_at=now.isoformat(), checksum=coordinates_checksum(coords), verified=True)
+    config = {'geometries': [geometry], 'bindings': {journey.id: ['g', 'v']},
+        'topology': [{'geometry_id': 'g', 'version': 'v', **topology(coords)}],
+        'stop_bindings': {journey.id: {'evidence': 'synthetic test', 'stops': [{'station_id': 'a', 'sequence': 0, 'chainage_m': 0}, {'station_id': 'b', 'sequence': 1, 'chainage_m': length}]}}}
+    path = tmp_path / 'catalog.json'
+    path.write_text(json.dumps(config), encoding='utf-8')
+    catalog = load_catalog(path)
+    def handler(request):
+        if 'schedule' in request.url.path:
+            return httpx.Response(200, json={'pagination': {'total': 1, 'offset': 0, 'limit': 100}, 'schedule': [{'thread': {'uid': 'u'}}]})
+        return httpx.Response(200, json=raw)
+    ledger = QuotaLedger(tmp_path / 'quota.db')
+    ledger.initialize(now - timedelta(hours=1), now + timedelta(hours=1), 0)
+    client = ProbeClient('secret', ProductionLedger(ledger), transport=httpx.MockTransport(handler))
+    store = PublicStore(tmp_path / 'public.db')
+    collect(client, store, [{'station': 'a', 'date': '2026-01-01', 'category': 'train', 'event': 'departure'}], corridor_id='c', timezone_name='UTC', geometry_catalog=catalog)
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app(store, load_catalog(path))), base_url='http://test') as http:
+            result = await http.get('/api/v1/public/positions', params={'corridor_id': 'c', 'at': '2026-01-01T00:10:00Z'})
+            assert result.json()['positions'][0]['coordinates'][0] == pytest.approx(37.0005)
+    asyncio.run(run())

@@ -30,14 +30,23 @@ class QuotaLedger:
                 raise QuotaError("ledger already initialized; reconciliation required")
             db.execute("INSERT INTO quota(id,starts,ends,used) VALUES(1,?,?,?)", (start.isoformat(), end.isoformat(), known_used))
 
-    def reserve(self, now=None):
+    def reserve(self, now=None, *, max_ceiling=None):
         now = _time(now or datetime.now(timezone.utc))
+        if max_ceiling is not None and (type(max_ceiling) is not int or not 0 <= max_ceiling <= 500):
+            raise QuotaError('invalid ceiling')
         with sqlite3.connect(self.path, timeout=30) as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute("SELECT starts, ends, used, blocked_until, batch_used, batch_limit, approved_ceiling FROM quota WHERE id=1").fetchone()
             if not row:
                 raise QuotaError("unknown quota window or usage")
             start, end, used, blocked, batch, batch_limit, ceiling = row
+            if (any(type(x) is not int for x in (used, batch, batch_limit, ceiling))
+                    or not 0 <= used <= 500 or not 0 <= batch <= used
+                    or not 1 <= batch_limit <= 500 or batch > batch_limit
+                    or ceiling not in (400, 500)):
+                raise QuotaError('invalid quota state; reconciliation required')
+            if max_ceiling is not None:
+                ceiling = min(ceiling, max_ceiling)
             if not _time(start) <= now < _time(end):
                 raise QuotaError("quota window unknown or expired")
             if blocked and now < _time(blocked):

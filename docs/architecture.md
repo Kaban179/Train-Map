@@ -4,7 +4,12 @@
 актуальные этапы и критерии — [PROJECT_PLAN.md](PROJECT_PLAN.md); при изменении архитектуры читать их первыми.
 Ниже systemd timer, общий источник событий и Bearer-защита не задают архитектуру нового выпуска.
 Цель: раздельные public/owner потоки, серверная сессия, React/TypeScript/Vite/MapLibre,
-отдельный scheduler и Chromium, Docker Compose/Caddy; приложение пока на эти контракты не переведено.
+отдельный scheduler и Chromium, Docker Compose/Caddy; прототип на эти контракты не переведён.
+
+Этап 4 добавляет изолированные `public_store`, `public_normalize`, `public_collector`,
+`public_core`, `public_geometry` и `public_api`. Сборщик работает отдельно от HTTP;
+public SQLite не читает смешанный store прототипа. Привязка реальных рейсов к геометрии
+требует отдельного подтверждения; по умолчанию координаты отсутствуют.
 
 Дата решения: 25 ноября 2026. Исследование источников — `research-sources.md`, картография — `mapping.md`.
 

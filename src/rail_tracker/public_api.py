@@ -1,0 +1,141 @@
+"""Read-only HTTP access to the local public snapshot."""
+import base64
+import binascii
+import json
+import os
+import json as _json
+from pathlib import Path
+from datetime import datetime, timezone, timedelta
+from uuid import uuid4
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import AwareDatetime
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from .contracts import Corridor, CorridorsResponse, JourneysResponse, Journey, PublicPositionsResponse, RouteGeometry, StatusResponse
+from .public_core import estimate_schedule
+from .public_geometry import GeometryCatalog, load_catalog
+from .public_store import PublicStore
+
+
+def default_corridors():
+    path = Path(__file__).resolve().parents[2] / 'geometry' / 'station_bindings.json'
+    stations = _json.loads(path.read_text(encoding='utf-8'))
+    return [dict(id='moscow-klin', name='Москва Ленинградская — Крюково — Клин', station_ids=[s['provider_code'] for s in stations if s.get('reviewed')], coverage_version='osm-20261126-candidate-1c617dc7')]
+
+
+def create_app(store=None, geometry_catalog=None, corridors=None):
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    catalog_path = os.environ.get('RAIL_PUBLIC_GEOMETRY_CATALOG')
+    catalog = geometry_catalog if geometry_catalog is not None else (load_catalog(catalog_path) if catalog_path else GeometryCatalog())
+    configured_corridors = [Corridor.model_validate(c) for c in (default_corridors() if corridors is None else corridors)]
+
+    @app.middleware('http')
+    async def no_cache(request, call_next):
+        response = await call_next(request)
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+
+    def read():
+        try:
+            data = (store or PublicStore(os.environ.get('RAIL_PUBLIC_DB', 'public.sqlite3'))).read()
+        except Exception:
+            raise HTTPException(503) from None
+        if data is None:
+            raise HTTPException(503)
+        return data
+
+    def error(status, code, message):
+        return JSONResponse(status_code=status, content={'code': code, 'message': message, 'request_id': uuid4().hex})
+
+    def stale(s):
+        age = datetime.now(timezone.utc) - s['received_at']
+        return bool(s.get('failure_reason')) or age < timedelta(0) or age >= timedelta(hours=24)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request, exc):
+        code, message = {404: ('not_found', 'Object not found'), 409: ('cursor_conflict', 'Cursor does not match snapshot or query'), 503: ('unavailable', 'Local snapshot unavailable')}.get(exc.status_code, ('http_error', 'Request failed'))
+        return error(exc.status_code, code, message)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request, exc):
+        return error(422, 'invalid_request', 'Invalid request')
+
+    @app.exception_handler(Exception)
+    async def internal(request, exc):
+        return error(500, 'internal_error', 'Request failed')
+
+    def decode(cursor):
+        try:
+            obj = json.loads(base64.urlsafe_b64decode(cursor + '=' * (-len(cursor) % 4)))
+            if not isinstance(obj, dict): raise ValueError()
+            return obj
+        except (ValueError, TypeError, UnicodeError, binascii.Error):
+            raise HTTPException(409) from None
+
+    def page(items, snap, kind, filt, limit, cursor, at=None):
+        offset = 0
+        if cursor:
+            data = decode(cursor)
+            if (data.get('revision'), data.get('failure'), data.get('kind'), data.get('filter'), data.get('at')) != (snap['revision'], snap.get('failure_reason'), kind, filt, at):
+                raise HTTPException(409)
+            offset = data.get('offset')
+            if type(offset) is not int or offset < 0 or offset > len(items): raise HTTPException(409)
+        end = offset + limit
+        token = None
+        if end < len(items):
+            raw = json.dumps(dict(revision=snap['revision'], failure=snap.get('failure_reason'), kind=kind, filter=filt, at=at, offset=end), separators=(',', ':')).encode()
+            token = base64.urlsafe_b64encode(raw).decode().rstrip('=')
+        return items[offset:end], token
+
+    @app.get('/api/v1/public/corridors', response_model=CorridorsResponse)
+    def corridors(limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
+        s = read()
+        items = sorted(configured_corridors, key=lambda c: c.id)
+        items, cursor = page(items, s, 'corridors', None, limit, cursor)
+        return dict(corridors=items, next_cursor=cursor)
+
+    @app.get('/api/v1/public/journeys', response_model=JourneysResponse)
+    def journeys(corridor_id: str = Query(..., min_length=1, max_length=256), limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
+        s = read()
+        items = sorted((j for j in s['journeys'] if j.corridor_id == corridor_id), key=lambda j: j.id)
+        items, cursor = page(items, s, 'journeys', corridor_id, limit, cursor)
+        return dict(journeys=items, next_cursor=cursor)
+
+    @app.get('/api/v1/public/journeys/{journey_id}', response_model=Journey)
+    def journey(journey_id: str):
+        item = next((j for j in read()['journeys'] if j.id == journey_id), None)
+        if item is None: raise HTTPException(404)
+        return item
+
+    @app.get('/api/v1/public/positions', response_model=PublicPositionsResponse)
+    def positions(corridor_id: str = Query(..., min_length=1, max_length=256), at: AwareDatetime | None = None, limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
+        s = read()
+        if at is None and cursor:
+            try:
+                at = datetime.fromisoformat(decode(cursor)['at'])
+                if at.tzinfo is None or at.utcoffset() is None: raise ValueError()
+            except (ValueError, KeyError, TypeError): raise HTTPException(409) from None
+        at = (at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+        items = sorted((j for j in s['journeys'] if j.corridor_id == corridor_id), key=lambda j: j.id)
+        items, cursor = page(items, s, 'positions', corridor_id, limit, cursor, at.isoformat())
+        return dict(generated_at=at, positions=[estimate_schedule(j, catalog.for_journey(j), at, s['received_at'], cancelled=j.id in s.get('cancelled', []), stale=stale(s)) for j in items], next_cursor=cursor)
+
+    @app.get('/api/v1/public/geometries/{geometry_id}', response_model=RouteGeometry)
+    def geometry(geometry_id: str, version: str = Query(..., min_length=1, max_length=256)):
+        read()
+        item = catalog.get(geometry_id, version)
+        if item is None: raise HTTPException(404)
+        return item
+
+    @app.get('/api/v1/public/status', response_model=StatusResponse)
+    def status():
+        s = read()
+        coverage = [dict(corridor_id=c, state='partial' if s['coverage'] == 'complete' else s['coverage'], explanation='Coverage is limited to the loaded snapshot', exclusions=['Transit without station stops is not guaranteed'], categories=sorted({j.category for j in s['journeys'] if j.corridor_id == c}), service_date=d, checked_at=s['received_at']) for c, d in sorted({(j.corridor_id, j.service_date) for j in s['journeys']})]
+        return dict(sources=[dict(source='yandex', state='stale' if stale(s) else 'ok', last_success_at=s['received_at'], last_event_at=s.get('last_event_at'), failure_reason=s.get('failure_reason'))], coverage=coverage)
+    return app
+
+
+app = create_app()

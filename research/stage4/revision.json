@@ -1,0 +1,29 @@
+{
+  "algorithm": "sha256",
+  "files": {
+    "AGENTS.md": "771821599964a35fd4e0420a4c79a9558582343d9899d4ba206e2d8eb5ebfce8",
+    "README.md": "b258f15151e3ad001b2a12c536d6a6f87f4243097409f5affd40d14fae04e820",
+    "contracts/api.ts": "20776792220c64feda15b8fd9fe7a3581838decd23a3a44c526ac4c4a3ac8f5a",
+    "contracts/openapi.json": "e2e3c7fc3626c7f121f73966e524d029613249bfa8c5315e1e9566c35b59c175",
+    "docs/CONTRACTS.md": "01b9df1545dcc26425e426b616102b2e1e00055e611ab9fe6a9d92596f58739c",
+    "docs/PROJECT_PLAN.md": "cbbdd2869c669ff9b9efce8b9173fd31b3eea91887a8ffcf4e0f16e18cbfeb43",
+    "docs/api.md": "a4f7d81924f9ab6ea1015fd747f5933c3694db8bea1dac153f64246ce3bb154c",
+    "docs/architecture.md": "469ead6564b452c82300569a232e16ad57ac29c45a8055b95b1c2c78dbd95eb3",
+    "docs/deployment.md": "3f3d991ab579176ce6a9ecee9a427e58e5750080ec7b1aab6a09fbae56766c11",
+    "research/stage4/corpus_summary.json": "72e5c774099838ca212b973cc2b2cb435529d2ffd07ef4e924ed7185e8fd350b",
+    "src/rail_tracker/contracts.py": "5e76cda09590f363f4f3fa0bbf4696f57ab9b6bc85e68b84dc1def0af770ca50",
+    "src/rail_tracker/public_api.py": "d977aa8ec1d51afdeee82628854dd6286a5366730431f016915504605fb054e1",
+    "src/rail_tracker/public_collector.py": "960d3cd098dac85c5f71be4d377714ba0b3ba40e04d5d1b23e6bf32a2b2137bb",
+    "src/rail_tracker/public_core.py": "fb7707ff917edfc4ad534b2f89ae0204972d62391be31d59587e21e649c71285",
+    "src/rail_tracker/public_geometry.py": "a59620e129e4f60c5df239b49d2f2108a4c5f903201d2dfcc04c417f028807e6",
+    "src/rail_tracker/public_normalize.py": "bc359e71e0411085c426eac59ff17cd22a08ba7696b94e3b54802e93532c1ca7",
+    "src/rail_tracker/public_store.py": "f585d845dbed2599d861849376068f9dad8199440b4bf4a577c881020f1a19d4",
+    "src/rail_tracker/quota.py": "800e7164fa0cf4739ada843560b29d7c6b2b0b8d39d6714a3a147bbb7034a2c9",
+    "tests/test_public_api.py": "000aa4becee2261a3262dec3e3967922ee52125796bb36b19c430f568794507d",
+    "tests/test_public_collector.py": "8c78f79ab2ad48bafa08835db74bf6c197353d5cfda8519e810d9332c9f6b42f",
+    "tests/test_public_core.py": "e4437bf2f7f05142a3fe59dee2d8c5b7f874e36dcc62a12ec966597537ad0fdf",
+    "tests/test_public_normalize.py": "0f451976f5cb4f8914ba0a441e4d43e4a5cbe5df9ddb95a02fbf0777e0919a09",
+    "tools/collect_public.py": "14d68bc1450e11a7c8fe7112ec1a5f21bc2df5f5303b8377622e1dfd96c48ff7",
+    "tools/replay_public_corpus.py": "e624d439a470866ca5f257f241904f29ddf77d3fee0b491647b882866715d7cb"
+  }
+}

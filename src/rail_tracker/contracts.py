@@ -33,7 +33,7 @@ class StopCall(Model):
     sequence: int = Field(ge=0)
     timezone: str
     kind: Literal["stop", "pass"]
-    chainage_m: float = Field(ge=0)
+    chainage_m: float | None = Field(ge=0)
     _zone = field_validator('timezone')(validate_zone)
     arrival_utc: AwareDatetime | None
     departure_utc: AwareDatetime | None
@@ -60,8 +60,12 @@ class Journey(Model):
         for stop in self.stops:
             if stop.sequence <= previous_sequence: raise ValueError('stop sequence must increase')
             previous_sequence = stop.sequence
-            if stop.chainage_m < previous_chainage: raise ValueError('chainage must not decrease')
-            previous_chainage = stop.chainage_m
+            if stop.chainage_m is None:
+                if self.geometry_id is not None: raise ValueError('bound geometry requires known chainages')
+            else:
+                if self.geometry_id is None: raise ValueError('unbound journey requires unknown chainages')
+                if stop.chainage_m < previous_chainage: raise ValueError('chainage must not decrease')
+                previous_chainage = stop.chainage_m
             for moment in (stop.arrival_utc, stop.departure_utc):
                 if moment is not None:
                     if previous is not None and moment < previous: raise ValueError('stop times must increase')

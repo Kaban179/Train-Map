@@ -16,7 +16,7 @@ export type Selection = { "journey_ids": Array<string>; "polling_interval_second
 export type SessionCredentials = { "password": string; };
 export type SourceStatus = { "source": "yandex"; "state": "ok" | "stale" | "unavailable" | "unknown" | "policy_blocked"; "last_success_at": string | null; "last_event_at": string | null; "failure_reason": string | null; };
 export type StatusResponse = { "sources": Array<SourceStatus>; "coverage": Array<CoverageStatus>; };
-export type StopCall = { "station_id": string; "sequence": number; "timezone": string; "kind": "stop" | "pass"; "chainage_m": number; "arrival_utc": string | null; "departure_utc": string | null; };
+export type StopCall = { "station_id": string; "sequence": number; "timezone": string; "kind": "stop" | "pass"; "chainage_m": number | null; "arrival_utc": string | null; "departure_utc": string | null; };
 
 export interface Paths {
   "/api/v1/owner/geometries/{geometry_id}": {

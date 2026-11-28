@@ -932,9 +932,16 @@
             "title": "Arrival Utc"
           },
           "chainage_m": {
-            "minimum": 0.0,
-            "title": "Chainage M",
-            "type": "number"
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chainage M"
           },
           "departure_utc": {
             "anyOf": [
