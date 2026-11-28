@@ -1,0 +1,11 @@
+OpenFreeMap style snapshots, retrieved 2026-11-27:
+bright.json: https://tiles.openfreemap.org/styles/bright
+SHA-256 F1084849ABC5A5F3982E13B0BDA1C5D5F3206ABC60F2A6C3FB86B7760F9BD84F
+dark.json: https://tiles.openfreemap.org/styles/dark
+SHA-256 F9BEA663534656C892D84BDE1830CFA26910A5C501C1021BE2C8F246582E1DFA
+The JSON snapshots are unmodified; preview/map/app.js changes railway line color
+and width at runtime. Style credits and licenses: LICENSE-upstream.md,
+LICENSE-bright.md and LICENSE-dark.md, copied from
+https://github.com/hyperknot/openfreemap-styles (main, 2026-11-27).
+Styles credit OpenMapTiles contributors and Mapbox as stated in those licenses.
+Map data: © OpenStreetMap contributors, ODbL; tiles: OpenFreeMap.

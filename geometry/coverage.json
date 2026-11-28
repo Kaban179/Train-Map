@@ -1,0 +1,23 @@
+{
+  "status": "reference_reviewed",
+  "geometry_available_for_calculation": false,
+  "reason": "Reference geometry reviewed; journey route assignment remains unavailable.",
+  "candidate_corridor": "Москва Ленинградская — Крюково — Клин",
+  "candidate_directions": [
+    "Москва — Клин",
+    "Клин — Москва"
+  ],
+  "unavailable_station_bindings": [],
+  "variant_catalog": "catalog.json",
+  "sampled_candidate_subpaths": "sampled_subpaths.geojson",
+  "candidate_version": "osm-20261126-candidate-1c617dc7",
+  "station_coordinates": "OSM except s9603458, whose coordinate is a Yandex station lookup hint from 27 November 2026; its rights are separate from ODbL. Bindings are reviewed for the reference geometry.",
+  "short_services": "reference geometry available; journey route assignment unconfirmed",
+  "transit_services": "journey route assignment unavailable until individually confirmed",
+  "outside_corridor": "unavailable: outside the extracted and reviewed corridor",
+  "unconfirmed_diversion": "unavailable: actual route is unknown",
+  "unknown_variant": "unavailable: no verified geometry",
+  "track_disclaimer": "A candidate reference line does not establish a train's actual track or dispatch route.",
+  "reference_geometry_available": true,
+  "visual_review": "research/map_review/visual_review.json"
+}

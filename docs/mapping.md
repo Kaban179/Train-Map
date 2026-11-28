@@ -20,6 +20,32 @@ OSM предоставляет открытые данные с ODbL, а не б
 
 ## Геометрия
 
+Рабочая выгрузка для этапа 3: [Geofabrik central-fed-district-261126.osm.pbf](https://download.geofabrik.de/russia/central-fed-district/central-fed-district-261126.osm.pbf),
+скачана 27 ноября 2026, SHA-256 `5c5a8766ff704d046611c3a1f951d69627335631d69d63b5ef0f57187f4d8e36`.
+Референсная геометрия и привязки визуально проверены; итоговая независимая приёмка этапа ещё требуется.
+Локальный PBF хранится в `data/stage3raw` вне Git.
+Экспериментальное извлечение: установить pyosmium 4.3.2 изолированно в `data/stage3raw/deps`, затем PowerShell
+`$env:PYTHONPATH='data/stage3raw/deps'; python tools/stage3geometry_extract.py data/stage3raw/central-fed-district-261126.osm.pbf data/stage3raw/rail2.json`.
+Кандидаты строятся `python tools/stage3geometry_build.py`: два направления, привязки и порядок chainage.
+Затем `python tools/stage3geometry_catalog.py`, `python tools/stage3geometry_scenes.py` и
+`python tools/stage3geometry_manifest.py`; `python tools/stage3geometry_manifest.py --check` выявляет изменения.
+Манифест фиксирует SHA проверяемых файлов, не подтверждает их приёмку и не заменяет независимый review.
+`geometry/catalog.json` перечисляет известные последовательности 78 изученных ниток и 65 внешних кандидатов;
+несопоставленные и неизвестные варианты недоступны. `sampled_subpaths.geojson` содержит проверенные
+референсные подпути; назначение их конкретным рейсам требует отдельного подтверждения.
+`inspection_scenes.json` — OSM-точки развилок, мостов, тоннелей и выборки параллельных путей для ручной проверки.
+`geometry/coverage.json` разрешает проверенный геометрический референс, но запрещает автоматическое
+сопоставление рейса с ним: маршрут конкретного рейса должен быть подтверждён отдельно.
+Координата станции s9603458 — подсказка Яндекса от 27 ноября, не данные OSM и не объект ODbL;
+остальные исходные точки — узлы OSM. Позиция поезда и фактически выбранный путь не подтверждены.
+
+Для локального preview 27 ноября 2026 проверены стили OpenFreeMap: [bright](https://tiles.openfreemap.org/styles/bright)
+SHA-256 `f1084849abc5a5f3982e13b0bda1c5d5f3206abc60f2a6c3fb86b7760f9bd84f` и
+[dark](https://tiles.openfreemap.org/styles/dark) SHA-256 `f9bea663534656c892d84bde1830cfa26910a5c501c1021be2c8f246582e1dfa`.
+Исходные line-слои `openmaptiles/transportation`: bright — `tunnel-railway`, `railway-transit`,
+`railway-service`, `railway`, `bridge-railway`; dark — `railway_transit`, `railway_minor`, `railway`.
+Усиление сохраняет геометрию и штриховку исходных слоёв; названия относятся к проверенным версиям стилей.
+
 Источник геоданных: [Geofabrik, Россия](https://download.geofabrik.de/russia.html) и региональные PBF. Для ограниченного разового импорта возможен Overpass; его публичные серверы подвержены [квотам и load shedding](https://dev.overpass-api.de/overpass-doc/en/preface/commons.html). Overpass не вызывается из клиентских запросов и не используется как постоянный backend массового приложения.
 
 Pipeline: отфильтровать действующие `railway=rail` ways, исключить construction/disused/abandoned и service=yard/siding/spur в базовом варианте; вершины — OSM node ids, рёбра — пары последовательных узлов с геодезической длиной. Геометрическое пересечение не создаёт соединения без общего OSM узла: мосты/тоннели не должны превращаться в стрелки. Совпадающие координаты разных node ids также не соединять автоматически. Параллельные пути учитывать как отдельные рёбра. Для станционных подходов service-пути могут понадобиться после ручной проверки.

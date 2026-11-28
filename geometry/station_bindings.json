@@ -1,0 +1,169 @@
+[
+  {
+    "provider_code": "s2006004",
+    "name": "Москва (Ленинградский вокзал)",
+    "osm_node_id": 2016683768,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603505",
+    "name": "Останкино",
+    "osm_node_id": 1994671362,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603458",
+    "name": "Петровско-Разумовская (МЦД-3)",
+    "provider_coordinates": [
+      37.568395202376706,
+      55.83981602493931
+    ],
+    "coordinate_source": "Yandex station lookup 2026-11-27",
+    "osm_node_id": null,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603256",
+    "name": "Лихоборы (бывш. НАТИ)",
+    "osm_node_id": 1994671356,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603478",
+    "name": "Моссельмаш",
+    "osm_node_id": 11121706986,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603877",
+    "name": "Грачёвская (бывш. Ховрино)",
+    "osm_node_id": 11187723410,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9878110",
+    "name": "Ховрино",
+    "osm_node_id": 8154958413,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603663",
+    "name": "Левобережная",
+    "osm_node_id": 321410218,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603401",
+    "name": "Химки",
+    "osm_node_id": 1994637881,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603638",
+    "name": "Молжаниново (бывш. Планерная)",
+    "osm_node_id": 903977153,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603404",
+    "name": "Новоподрезково",
+    "osm_node_id": 2012486868,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603406",
+    "name": "Подрезково",
+    "osm_node_id": 2012486870,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603486",
+    "name": "Сходня",
+    "osm_node_id": 26999985,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603604",
+    "name": "Фирсановская",
+    "osm_node_id": 1988289122,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9600212",
+    "name": "Зеленоград-Крюково",
+    "osm_node_id": 11030055129,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603668",
+    "name": "Алабушево",
+    "osm_node_id": 316172721,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603761",
+    "name": "Радищево",
+    "osm_node_id": 1994411933,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603411",
+    "name": "Поваровка",
+    "osm_node_id": 27000018,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9602925",
+    "name": "Поварово-1",
+    "osm_node_id": 321554229,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603765",
+    "name": "Берёзки-Дачные",
+    "osm_node_id": 325044429,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603468",
+    "name": "Подсолнечная",
+    "osm_node_id": 11157990836,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603714",
+    "name": "Сенеж",
+    "osm_node_id": 2000351190,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603732",
+    "name": "Головково",
+    "osm_node_id": 2000351176,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603708",
+    "name": "Покровка",
+    "osm_node_id": 2000351189,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603744",
+    "name": "Фроловское",
+    "osm_node_id": 325044440,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9603436",
+    "name": "Стреглово",
+    "osm_node_id": 2000351191,
+    "reviewed": true
+  },
+  {
+    "provider_code": "s9602944",
+    "name": "Клин",
+    "osm_node_id": 1994682639,
+    "reviewed": true
+  }
+]

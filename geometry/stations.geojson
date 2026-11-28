@@ -1,0 +1,657 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.6530111,
+          55.7788907
+        ]
+      },
+      "properties": {
+        "provider_code": "s2006004",
+        "name": "Москва (Ленинградский вокзал)",
+        "osm_node_id": 2016683768,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 0.0,
+        "chainage_m": 0.0,
+        "projected": [
+          37.6530111,
+          55.7788907
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.6031465,
+          55.8174686
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603505",
+        "name": "Останкино",
+        "osm_node_id": 1994671362,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 4.35,
+        "chainage_m": 5357.58,
+        "projected": [
+          37.60309414786317,
+          55.81744286298216
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.568395202376706,
+          55.83981602493931
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603458",
+        "name": "Петровско-Разумовская (МЦД-3)",
+        "provider_coordinates": [
+          37.568395202376706,
+          55.83981602493931
+        ],
+        "coordinate_source": "Yandex station lookup 2026-11-27",
+        "osm_node_id": null,
+        "reviewed": true,
+        "distance_m": 1.59,
+        "chainage_m": 8657.03,
+        "projected": [
+          37.56837614337425,
+          55.839806548169776
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.5521848,
+          55.8502936
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603256",
+        "name": "Лихоборы (бывш. НАТИ)",
+        "osm_node_id": 1994671356,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 3.17,
+        "chainage_m": 10200.44,
+        "projected": [
+          37.552146452584175,
+          55.85027492367215
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.5285249,
+          55.8617691
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603478",
+        "name": "Моссельмаш",
+        "osm_node_id": 11121706986,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 20.5,
+        "chainage_m": 12156.02,
+        "projected": [
+          37.528328560231174,
+          55.86162130049519
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.5094458,
+          55.8697985
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603877",
+        "name": "Грачёвская (бывш. Ховрино)",
+        "osm_node_id": 11187723410,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 9.56,
+        "chainage_m": 13644.32,
+        "projected": [
+          37.5093528863962,
+          55.86973018046652
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.487406,
+          55.8791703
+        ]
+      },
+      "properties": {
+        "provider_code": "s9878110",
+        "name": "Ховрино",
+        "osm_node_id": 8154958413,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 8.0,
+        "chainage_m": 15371.16,
+        "projected": [
+          37.48732853859823,
+          55.8791129935635
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.4688799,
+          55.887022
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603663",
+        "name": "Левобережная",
+        "osm_node_id": 321410218,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 8.17,
+        "chainage_m": 16819.34,
+        "projected": [
+          37.46880090775777,
+          55.8869633627935
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.4536637,
+          55.8936153
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603401",
+        "name": "Химки",
+        "osm_node_id": 1994637881,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 15.86,
+        "chainage_m": 18018.37,
+        "projected": [
+          37.453510343522446,
+          55.89350155437808
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.3813693,
+          55.9240828
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603638",
+        "name": "Молжаниново (бывш. Планерная)",
+        "osm_node_id": 903977153,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 0.0,
+        "chainage_m": 23655.72,
+        "projected": [
+          37.3813693,
+          55.9240828
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.3510758,
+          55.9370106
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603404",
+        "name": "Новоподрезково",
+        "osm_node_id": 2012486868,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 8.84,
+        "chainage_m": 26027.86,
+        "projected": [
+          37.35099073347128,
+          55.936946967035695
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.330249,
+          55.9426816
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603406",
+        "name": "Подрезково",
+        "osm_node_id": 2012486870,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 7.21,
+        "chainage_m": 27474.35,
+        "projected": [
+          37.330212037684035,
+          55.942620143083374
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.2990008,
+          55.9496529
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603486",
+        "name": "Сходня",
+        "osm_node_id": 26999985,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 11.45,
+        "chainage_m": 29572.09,
+        "projected": [
+          37.2989334260756,
+          55.94955707947246
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.2496983,
+          55.9606235
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603604",
+        "name": "Фирсановская",
+        "osm_node_id": 1988289122,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 2.98,
+        "chainage_m": 32875.13,
+        "projected": [
+          37.24968067181573,
+          55.96059855693018
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.1738806,
+          55.9801666
+        ]
+      },
+      "properties": {
+        "provider_code": "s9600212",
+        "name": "Зеленоград-Крюково",
+        "osm_node_id": 11030055129,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 34.36,
+        "chainage_m": 38098.0,
+        "projected": [
+          37.17427478587771,
+          55.98038302390982
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.1406636,
+          56.0080842
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603668",
+        "name": "Алабушево",
+        "osm_node_id": 316172721,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 2.57,
+        "chainage_m": 41825.36,
+        "projected": [
+          37.140698369146456,
+          56.00809669648824
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.1022838,
+          56.0416126
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603761",
+        "name": "Радищево",
+        "osm_node_id": 1994411933,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 1.14,
+        "chainage_m": 46251.12,
+        "projected": [
+          37.10229918297648,
+          56.041618226710895
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.0768456,
+          56.0638628
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603411",
+        "name": "Поваровка",
+        "osm_node_id": 27000018,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 0.0,
+        "chainage_m": 49186.48,
+        "projected": [
+          37.0768456,
+          56.0638628
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.0594021,
+          56.0789938
+        ]
+      },
+      "properties": {
+        "provider_code": "s9602925",
+        "name": "Поварово-1",
+        "osm_node_id": 321554229,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 1.69,
+        "chainage_m": 51187.32,
+        "projected": [
+          37.05942470444445,
+          56.07900232844374
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.0318596,
+          56.1097746
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603765",
+        "name": "Берёзки-Дачные",
+        "osm_node_id": 325044429,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 0.0,
+        "chainage_m": 55052.9,
+        "projected": [
+          37.0318596,
+          56.1097746
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          36.9727582,
+          56.1836963
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603468",
+        "name": "Подсолнечная",
+        "osm_node_id": 11157990836,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 13.48,
+        "chainage_m": 64146.14,
+        "projected": [
+          36.97259762455776,
+          56.18361441655632
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          36.9346672,
+          56.2065488
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603714",
+        "name": "Сенеж",
+        "osm_node_id": 2000351190,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 2.16,
+        "chainage_m": 67611.95,
+        "projected": [
+          36.934692676269584,
+          56.206562061419845
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          36.8844323,
+          56.2225498
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603732",
+        "name": "Головково",
+        "osm_node_id": 2000351176,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 2.19,
+        "chainage_m": 71213.88,
+        "projected": [
+          36.884448142965894,
+          56.222567402096665
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          36.8284137,
+          56.237805
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603708",
+        "name": "Покровка",
+        "osm_node_id": 2000351189,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 2.27,
+        "chainage_m": 75069.54,
+        "projected": [
+          36.82842973970709,
+          56.23782335958749
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          36.7603614,
+          56.2695664
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603744",
+        "name": "Фроловское",
+        "osm_node_id": 325044440,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 6.28,
+        "chainage_m": 80808.98,
+        "projected": [
+          36.7604577913407,
+          56.26958439775474
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          36.7367293,
+          56.298648
+        ]
+      },
+      "properties": {
+        "provider_code": "s9603436",
+        "name": "Стреглово",
+        "osm_node_id": 2000351191,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 2.3,
+        "chainage_m": 84381.83,
+        "projected": [
+          36.73676016145761,
+          56.298659639559375
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          36.7115625,
+          56.330954
+        ]
+      },
+      "properties": {
+        "provider_code": "s9602944",
+        "name": "Клин",
+        "osm_node_id": 1994682639,
+        "reviewed": true,
+        "coordinate_source": "OpenStreetMap node",
+        "distance_m": 14.73,
+        "chainage_m": 88313.51,
+        "projected": [
+          36.7117965,
+          56.3309807
+        ],
+        "visual_review": "research/map_review/visual_review.json"
+      }
+    }
+  ]
+}

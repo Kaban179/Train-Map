@@ -1,0 +1,14 @@
+{
+  "scope": "Stage 3 canonical reference geometry versus Journey assignment",
+  "agent": "/root/stage3_reference_audit",
+  "model": "gpt-6.2-astra",
+  "reasoning": "high",
+  "result": "Reference geometry and five geometric subpaths may be accepted independently of unconfirmed Journey routing.",
+  "conditions": [
+    "OSM topology, versions and 27 ordered bindings verified",
+    "Five clipped/directed geometric subpaths verified against the reference",
+    "Unknown or unconfirmed Journey assignments remain unavailable with reasons",
+    "Both styles and complete first-corridor visual QA meet stage-3 criteria"
+  ],
+  "stage_acceptance": "Final independent Terra review required on the frozen revision."
+}

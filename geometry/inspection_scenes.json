@@ -1,0 +1,2377 @@
+{
+  "status": "covered_by_visual_review",
+  "source": "OSM",
+  "geometry_sha256": "1c617dc702369e585aad55774c8d454ceac0d9663ee1c8b1615e94955e8f2209",
+  "scenes": [
+    {
+      "kinds": [
+        "endpoint"
+      ],
+      "node_id": 2016683768,
+      "coordinates": [
+        37.6530111,
+        55.7788907
+      ],
+      "chainage_m": 0.0,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 88452329
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1319181029
+        }
+      ],
+      "scene_id": "osm-scene-001",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 1460499945,
+      "coordinates": [
+        37.6503293,
+        55.7834969
+      ],
+      "chainage_m": 539.59,
+      "degree": 4,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1033294912
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1094533855
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1094533856
+        }
+      ],
+      "scene_id": "osm-scene-002",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 10024711379,
+      "coordinates": [
+        37.6500613,
+        55.7838997
+      ],
+      "chainage_m": 587.41,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1033294912
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1094533854
+        }
+      ],
+      "scene_id": "osm-scene-003",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 10026993626,
+      "coordinates": [
+        37.6486563,
+        55.785833
+      ],
+      "chainage_m": 819.66,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1033294912
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1033294915
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1188275515
+        }
+      ],
+      "scene_id": "osm-scene-004",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 104209873,
+      "coordinates": [
+        37.6321823,
+        55.7986647
+      ],
+      "chainage_m": 2589.21,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "branch",
+          "way_id": 343638178
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1267507282
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1319246301
+        }
+      ],
+      "scene_id": "osm-scene-005",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 7003955617,
+      "coordinates": [
+        37.6317156,
+        55.7989649
+      ],
+      "chainage_m": 2633.54,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 748951470
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1222261823
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1267507282
+        }
+      ],
+      "scene_id": "osm-scene-006",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 1467468307,
+      "coordinates": [
+        37.6313724,
+        55.7991818
+      ],
+      "chainage_m": 2665.82,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1222261823
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1374721129
+        }
+      ],
+      "scene_id": "osm-scene-007",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 7005924729,
+      "coordinates": [
+        37.6309646,
+        55.7994517
+      ],
+      "chainage_m": 2705.19,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 749169897
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1222261823
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1273911571
+        }
+      ],
+      "scene_id": "osm-scene-008",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9994385670,
+      "coordinates": [
+        37.6146615,
+        55.8099809
+      ],
+      "chainage_m": 4257.23,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1091175876
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1222261820
+        }
+      ],
+      "scene_id": "osm-scene-009",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9994385653,
+      "coordinates": [
+        37.6074039,
+        55.8146656
+      ],
+      "chainage_m": 4947.87,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 132759808
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1091175872
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1222261820
+        }
+      ],
+      "scene_id": "osm-scene-010",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 4506636123,
+      "coordinates": [
+        37.5609341,
+        55.8444932
+      ],
+      "chainage_m": 9355.25,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 132759808
+        },
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 156117927
+        }
+      ],
+      "scene_id": "osm-scene-011",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 4506636124,
+      "coordinates": [
+        37.5600878,
+        55.8450399
+      ],
+      "chainage_m": 9435.79,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 156117927
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1331701087
+        }
+      ],
+      "scene_id": "osm-scene-012",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9992622423,
+      "coordinates": [
+        37.5481952,
+        55.8527923
+      ],
+      "chainage_m": 10573.56,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 156117935
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1090973601
+        }
+      ],
+      "scene_id": "osm-scene-013",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 11050593482,
+      "coordinates": [
+        37.5468503,
+        55.8534171
+      ],
+      "chainage_m": 10682.55,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 156118014
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1090973601
+        }
+      ],
+      "scene_id": "osm-scene-014",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 903961465,
+      "coordinates": [
+        37.5465463,
+        55.8535766
+      ],
+      "chainage_m": 10708.53,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 156118014
+        },
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 181950842
+        }
+      ],
+      "scene_id": "osm-scene-015",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 1922935065,
+      "coordinates": [
+        37.5454129,
+        55.8541649
+      ],
+      "chainage_m": 10804.88,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 156117990
+        },
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 181950842
+        }
+      ],
+      "scene_id": "osm-scene-016",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9992622419,
+      "coordinates": [
+        37.5369662,
+        55.8579661
+      ],
+      "chainage_m": 11480.93,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 156117990
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1090973598
+        }
+      ],
+      "scene_id": "osm-scene-017",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 1922935124,
+      "coordinates": [
+        37.5210834,
+        55.8647499
+      ],
+      "chainage_m": 12726.49,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 156117990
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1090973593
+        }
+      ],
+      "scene_id": "osm-scene-018",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9990844626,
+      "coordinates": [
+        37.5204854,
+        55.8650063
+      ],
+      "chainage_m": 12773.45,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 156117990
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1090778630
+        }
+      ],
+      "scene_id": "osm-scene-019",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 8449078931,
+      "coordinates": [
+        37.5158446,
+        55.86696
+      ],
+      "chainage_m": 13135.45,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 156117990
+        },
+        {
+          "railway": "rail",
+          "usage": "branch",
+          "way_id": 1090778636
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1232793734
+        }
+      ],
+      "scene_id": "osm-scene-020",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9992582808,
+      "coordinates": [
+        37.515416,
+        55.8671377
+      ],
+      "chainage_m": 13168.7,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1090973592
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1232793734
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1232793735
+        }
+      ],
+      "scene_id": "osm-scene-021",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 10892801913,
+      "coordinates": [
+        37.5016036,
+        55.8727227
+      ],
+      "chainage_m": 14231.49,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 1172358518
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1194234898
+        }
+      ],
+      "scene_id": "osm-scene-022",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 11085339439,
+      "coordinates": [
+        37.5013982,
+        55.8728031
+      ],
+      "chainage_m": 14247.12,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 1172358518
+        }
+      ],
+      "scene_id": "osm-scene-023",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 11085365411,
+      "coordinates": [
+        37.5011587,
+        55.8728969
+      ],
+      "chainage_m": 14265.34,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 1172358518
+        }
+      ],
+      "scene_id": "osm-scene-024",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 11085339440,
+      "coordinates": [
+        37.5001157,
+        55.873338
+      ],
+      "chainage_m": 14346.82,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 1172358518
+        }
+      ],
+      "scene_id": "osm-scene-025",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 11085365415,
+      "coordinates": [
+        37.4997553,
+        55.8734905
+      ],
+      "chainage_m": 14374.98,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 1172358518
+        }
+      ],
+      "scene_id": "osm-scene-026",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 10892801914,
+      "coordinates": [
+        37.4993916,
+        55.8736489
+      ],
+      "chainage_m": 14403.7,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 1172358518
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1194234900
+        }
+      ],
+      "scene_id": "osm-scene-027",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 903977434,
+      "coordinates": [
+        37.4640086,
+        55.8890479
+      ],
+      "chainage_m": 17197.54,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 156117957
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1317352680
+        }
+      ],
+      "scene_id": "osm-scene-028",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 903977219,
+      "coordinates": [
+        37.4618447,
+        55.8899681
+      ],
+      "chainage_m": 17366.89,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 156117957
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159230453
+        }
+      ],
+      "scene_id": "osm-scene-029",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9928912946,
+      "coordinates": [
+        37.4604857,
+        55.8905443
+      ],
+      "chainage_m": 17473.12,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159230453
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1083439441
+        }
+      ],
+      "scene_id": "osm-scene-030",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 903977217,
+      "coordinates": [
+        37.4479407,
+        55.8958626
+      ],
+      "chainage_m": 18453.71,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159230453
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 490543297
+        }
+      ],
+      "scene_id": "osm-scene-031",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 4827307578,
+      "coordinates": [
+        37.4444521,
+        55.8973409
+      ],
+      "chainage_m": 18726.34,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159230423
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 490543302
+        }
+      ],
+      "scene_id": "osm-scene-032",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 4829066339,
+      "coordinates": [
+        37.425675,
+        55.905303
+      ],
+      "chainage_m": 20193.98,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159230423
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 490718597
+        }
+      ],
+      "scene_id": "osm-scene-033",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 6557611353,
+      "coordinates": [
+        37.390925,
+        55.920047
+      ],
+      "chainage_m": 22910.17,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159230423
+        },
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 698259813
+        }
+      ],
+      "scene_id": "osm-scene-034",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 6557611354,
+      "coordinates": [
+        37.3907921,
+        55.9201034
+      ],
+      "chainage_m": 22920.56,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 698259813
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 698259814
+        }
+      ],
+      "scene_id": "osm-scene-035",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 1300797608,
+      "coordinates": [
+        37.3586648,
+        55.9337235
+      ],
+      "chainage_m": 25430.42,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 159230443
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 698259814
+        }
+      ],
+      "scene_id": "osm-scene-036",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 1300797614,
+      "coordinates": [
+        37.3583927,
+        55.933839
+      ],
+      "chainage_m": 25451.69,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 159230443
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1033294937
+        }
+      ],
+      "scene_id": "osm-scene-037",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9595747568,
+      "coordinates": [
+        37.3203573,
+        55.9445247
+      ],
+      "chainage_m": 28124.41,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159230445
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1042435403
+        }
+      ],
+      "scene_id": "osm-scene-038",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9927096846,
+      "coordinates": [
+        37.2916119,
+        55.9512775
+      ],
+      "chainage_m": 30066.44,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159230445
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1083223388
+        }
+      ],
+      "scene_id": "osm-scene-039",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 8671985844,
+      "coordinates": [
+        37.2694214,
+        55.956215
+      ],
+      "chainage_m": 31552.99,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159230445
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 935825663
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1033294935
+        }
+      ],
+      "scene_id": "osm-scene-040",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 8671985845,
+      "coordinates": [
+        37.267964,
+        55.9565973
+      ],
+      "chainage_m": 31653.18,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 935825663
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1033294921
+        }
+      ],
+      "scene_id": "osm-scene-041",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 8671985843,
+      "coordinates": [
+        37.2678075,
+        55.9566321
+      ],
+      "chainage_m": 31663.66,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 156117931
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 935825662
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1033294921
+        }
+      ],
+      "scene_id": "osm-scene-042",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 11037258369,
+      "coordinates": [
+        37.2008808,
+        55.9714754
+      ],
+      "chainage_m": 36144.2,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159226232
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1188636936
+        }
+      ],
+      "scene_id": "osm-scene-043",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 11037258380,
+      "coordinates": [
+        37.1992663,
+        55.9718316
+      ],
+      "chainage_m": 36252.19,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159226232
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1188636938
+        }
+      ],
+      "scene_id": "osm-scene-044",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 11037258388,
+      "coordinates": [
+        37.1953584,
+        55.9726808
+      ],
+      "chainage_m": 36513.05,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159226232
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1188636940
+        }
+      ],
+      "scene_id": "osm-scene-045",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 11026135933,
+      "coordinates": [
+        37.1936829,
+        55.9730597
+      ],
+      "chainage_m": 36625.49,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159226232
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1187372380
+        }
+      ],
+      "scene_id": "osm-scene-046",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 11026135934,
+      "coordinates": [
+        37.1929226,
+        55.9732762
+      ],
+      "chainage_m": 36678.57,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1033294923
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1187372380
+        }
+      ],
+      "scene_id": "osm-scene-047",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 11026135976,
+      "coordinates": [
+        37.1914338,
+        55.9736094
+      ],
+      "chainage_m": 36778.34,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1033294923
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1187372386
+        }
+      ],
+      "scene_id": "osm-scene-048",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9266142825,
+      "coordinates": [
+        37.1905004,
+        55.9738802
+      ],
+      "chainage_m": 36843.76,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1033294932
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1187372386
+        }
+      ],
+      "scene_id": "osm-scene-049",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 11026135949,
+      "coordinates": [
+        37.1767218,
+        55.9789962
+      ],
+      "chainage_m": 37881.31,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1187372383
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1443672916
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1443690832
+        }
+      ],
+      "scene_id": "osm-scene-050",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 1821478783,
+      "coordinates": [
+        37.1695646,
+        55.9834281
+      ],
+      "chainage_m": 38546.17,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "branch",
+          "way_id": 1004271071
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1190404119
+        }
+      ],
+      "scene_id": "osm-scene-051",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 10781194176,
+      "coordinates": [
+        37.1582662,
+        55.9927265
+      ],
+      "chainage_m": 39797.01,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1159329450
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1187842646
+        }
+      ],
+      "scene_id": "osm-scene-052",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9926988823,
+      "coordinates": [
+        37.073151,
+        56.0670344
+      ],
+      "chainage_m": 49607.18,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159230458
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1083204578
+        }
+      ],
+      "scene_id": "osm-scene-053",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9926988825,
+      "coordinates": [
+        37.0726539,
+        56.0674651
+      ],
+      "chainage_m": 49664.15,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159230458
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1083204579
+        }
+      ],
+      "scene_id": "osm-scene-054",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9926988836,
+      "coordinates": [
+        37.0611881,
+        56.0774742
+      ],
+      "chainage_m": 50985.21,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1083204584
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1274733349
+        }
+      ],
+      "scene_id": "osm-scene-055",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 810601223,
+      "coordinates": [
+        37.0597375,
+        56.0787381
+      ],
+      "chainage_m": 51152.11,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 159226240
+        },
+        {
+          "railway": "rail",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 1024708414
+        }
+      ],
+      "scene_id": "osm-scene-056",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 810601225,
+      "coordinates": [
+        37.0595826,
+        56.078872
+      ],
+      "chainage_m": 51169.83,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159226224
+        },
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 159226240
+        }
+      ],
+      "scene_id": "osm-scene-057",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9926924699,
+      "coordinates": [
+        37.0583127,
+        56.0799203
+      ],
+      "chainage_m": 51310.53,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159226224
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1083204572
+        }
+      ],
+      "scene_id": "osm-scene-058",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9926910979,
+      "coordinates": [
+        36.9928406,
+        56.1681494
+      ],
+      "chainage_m": 62001.66,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159226221
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1083195384
+        }
+      ],
+      "scene_id": "osm-scene-059",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9926910980,
+      "coordinates": [
+        36.9926695,
+        56.1683221
+      ],
+      "chainage_m": 62023.59,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 156117978
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1083195384
+        }
+      ],
+      "scene_id": "osm-scene-060",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 6553796695,
+      "coordinates": [
+        36.980584,
+        56.1787927
+      ],
+      "chainage_m": 63416.92,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 156117978
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 697850776
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1203813535
+        }
+      ],
+      "scene_id": "osm-scene-061",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 3995836442,
+      "coordinates": [
+        36.9725504,
+        56.1836431
+      ],
+      "chainage_m": 64150.47,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 396750681
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1203813535
+        }
+      ],
+      "scene_id": "osm-scene-062",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 3995836443,
+      "coordinates": [
+        36.9720093,
+        56.18404
+      ],
+      "chainage_m": 64205.87,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 396750681
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1203813539
+        }
+      ],
+      "scene_id": "osm-scene-063",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 904034575,
+      "coordinates": [
+        36.965286,
+        56.1880821
+      ],
+      "chainage_m": 64818.32,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159083312
+        },
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 159083316
+        }
+      ],
+      "scene_id": "osm-scene-064",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 904034576,
+      "coordinates": [
+        36.9648906,
+        56.1883225
+      ],
+      "chainage_m": 64854.56,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159083315
+        },
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 159083316
+        }
+      ],
+      "scene_id": "osm-scene-065",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 9926910977,
+      "coordinates": [
+        36.9611375,
+        56.1905811
+      ],
+      "chainage_m": 65196.61,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 159083315
+        },
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 1083195382
+        }
+      ],
+      "scene_id": "osm-scene-066",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 3714246191,
+      "coordinates": [
+        36.7412383,
+        56.2950859
+      ],
+      "chainage_m": 83897.81,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 295414612
+        },
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 367507534
+        }
+      ],
+      "scene_id": "osm-scene-067",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "bridge_or_tunnel"
+      ],
+      "node_id": 3714246193,
+      "coordinates": [
+        36.741151,
+        56.2951569
+      ],
+      "chainage_m": 83907.36,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "bridge": "yes",
+          "layer": "1",
+          "usage": "main",
+          "way_id": 367507534
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1033294925
+        }
+      ],
+      "scene_id": "osm-scene-068",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 4279224138,
+      "coordinates": [
+        36.7152888,
+        56.3252016
+      ],
+      "chainage_m": 87635.66,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 428817704
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1203813545
+        }
+      ],
+      "scene_id": "osm-scene-069",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "junction"
+      ],
+      "node_id": 4279224040,
+      "coordinates": [
+        36.714448,
+        56.3265203
+      ],
+      "chainage_m": 87791.19,
+      "degree": 3,
+      "ways": [
+        {
+          "railway": "rail",
+          "service": "crossover",
+          "way_id": 428817705
+        },
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1203813545
+        }
+      ],
+      "scene_id": "osm-scene-070",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "endpoint"
+      ],
+      "node_id": 1994682642,
+      "coordinates": [
+        36.7117965,
+        56.3309807
+      ],
+      "chainage_m": 88313.51,
+      "degree": 2,
+      "ways": [
+        {
+          "railway": "rail",
+          "usage": "main",
+          "way_id": 1033294926
+        }
+      ],
+      "scene_id": "osm-scene-071",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "parallel_track_sample"
+      ],
+      "node_id": 2016683768,
+      "coordinates": [
+        37.6530111,
+        55.7788907
+      ],
+      "chainage_m": 0.0,
+      "other_node_id": 2367272083,
+      "other_coordinates": [
+        37.6531789,
+        55.7789284
+      ],
+      "distance_m": 11.3,
+      "other_way_ids": [
+        132759776,
+        1076914013
+      ],
+      "scene_id": "osm-scene-072",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "parallel_track_sample"
+      ],
+      "node_id": 11039604964,
+      "coordinates": [
+        37.6050679,
+        55.8161782
+      ],
+      "chainage_m": 5170.55,
+      "other_node_id": 11039604962,
+      "other_coordinates": [
+        37.605278,
+        55.8162604
+      ],
+      "distance_m": 15.99,
+      "other_way_ids": [
+        596516041
+      ],
+      "scene_id": "osm-scene-073",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "parallel_track_sample"
+      ],
+      "node_id": 1994671334,
+      "coordinates": [
+        37.5504597,
+        55.8513663
+      ],
+      "chainage_m": 10361.1,
+      "other_node_id": 1994671333,
+      "other_coordinates": [
+        37.5503805,
+        55.8513259
+      ],
+      "distance_m": 6.68,
+      "other_way_ids": [
+        156118014
+      ],
+      "scene_id": "osm-scene-074",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "parallel_track_sample"
+      ],
+      "node_id": 903979356,
+      "coordinates": [
+        37.4838122,
+        55.8806012
+      ],
+      "chainage_m": 15645.91,
+      "other_node_id": 1713247118,
+      "other_coordinates": [
+        37.48387,
+        55.8806446
+      ],
+      "distance_m": 6.02,
+      "other_way_ids": [
+        1317352678
+      ],
+      "scene_id": "osm-scene-075",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "parallel_track_sample"
+      ],
+      "node_id": 6557611353,
+      "coordinates": [
+        37.390925,
+        55.920047
+      ],
+      "chainage_m": 22910.17,
+      "other_node_id": 6557611352,
+      "other_coordinates": [
+        37.3909939,
+        55.9200921
+      ],
+      "distance_m": 6.6,
+      "other_way_ids": [
+        130988299,
+        698259809
+      ],
+      "scene_id": "osm-scene-076",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "parallel_track_sample"
+      ],
+      "node_id": 5845667385,
+      "coordinates": [
+        37.3213722,
+        55.9442817
+      ],
+      "chainage_m": 28055.68,
+      "other_node_id": 5845667387,
+      "other_coordinates": [
+        37.3214398,
+        55.9443801
+      ],
+      "distance_m": 11.72,
+      "other_way_ids": [
+        1033294918,
+        1033294920
+      ],
+      "scene_id": "osm-scene-077",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "parallel_track_sample"
+      ],
+      "node_id": 11579033983,
+      "coordinates": [
+        37.2436074,
+        55.9619385
+      ],
+      "chainage_m": 33281.45,
+      "other_node_id": 11579033982,
+      "other_coordinates": [
+        37.2436505,
+        55.9619985
+      ],
+      "distance_m": 7.19,
+      "other_way_ids": [
+        159230432
+      ],
+      "scene_id": "osm-scene-078",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "parallel_track_sample"
+      ],
+      "node_id": 11030055196,
+      "coordinates": [
+        37.1720655,
+        55.9816954
+      ],
+      "chainage_m": 38298.46,
+      "other_node_id": 11030055184,
+      "other_coordinates": [
+        37.1716314,
+        55.9817295
+      ],
+      "distance_m": 27.27,
+      "other_way_ids": [
+        1203770422
+      ],
+      "scene_id": "osm-scene-079",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "parallel_track_sample"
+      ],
+      "node_id": 13247562350,
+      "coordinates": [
+        37.1118265,
+        56.0333397
+      ],
+      "chainage_m": 45156.74,
+      "other_node_id": 13247562349,
+      "other_coordinates": [
+        37.1121638,
+        56.0329747
+      ],
+      "distance_m": 45.68,
+      "other_way_ids": [
+        156117977
+      ],
+      "scene_id": "osm-scene-080",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "parallel_track_sample"
+      ],
+      "node_id": 1824007617,
+      "coordinates": [
+        37.0617196,
+        56.0770457
+      ],
+      "chainage_m": 50927.27,
+      "other_node_id": 1824007616,
+      "other_coordinates": [
+        37.0616443,
+        56.0770195
+      ],
+      "distance_m": 5.51,
+      "other_way_ids": [
+        1242366389
+      ],
+      "scene_id": "osm-scene-081",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "parallel_track_sample"
+      ],
+      "node_id": 10783716833,
+      "coordinates": [
+        37.0279107,
+        56.1200456
+      ],
+      "chainage_m": 56220.93,
+      "other_node_id": 10783716834,
+      "other_coordinates": [
+        37.0277907,
+        56.1200335
+      ],
+      "distance_m": 7.56,
+      "other_way_ids": [
+        1532090034
+      ],
+      "scene_id": "osm-scene-082",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "parallel_track_sample"
+      ],
+      "node_id": 9926910979,
+      "coordinates": [
+        36.9928406,
+        56.1681494
+      ],
+      "chainage_m": 62001.66,
+      "other_node_id": 3977796249,
+      "other_coordinates": [
+        36.9926941,
+        56.1682902
+      ],
+      "distance_m": 18.09,
+      "other_way_ids": [
+        156117978
+      ],
+      "scene_id": "osm-scene-083",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "parallel_track_sample"
+      ],
+      "node_id": 11187723408,
+      "coordinates": [
+        36.9363909,
+        56.2055528
+      ],
+      "chainage_m": 67458.24,
+      "other_node_id": 2617886422,
+      "other_coordinates": [
+        36.936647,
+        56.2053423
+      ],
+      "distance_m": 28.26,
+      "other_way_ids": [
+        1174324921
+      ],
+      "scene_id": "osm-scene-084",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "parallel_track_sample"
+      ],
+      "node_id": 10783705498,
+      "coordinates": [
+        36.8562901,
+        56.2302734
+      ],
+      "chainage_m": 73153.95,
+      "other_node_id": 10783705499,
+      "other_coordinates": [
+        36.8562087,
+        56.2302106
+      ],
+      "distance_m": 8.61,
+      "other_way_ids": [
+        367507545
+      ],
+      "scene_id": "osm-scene-085",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "parallel_track_sample"
+      ],
+      "node_id": 10783705418,
+      "coordinates": [
+        36.7773181,
+        56.2529723
+      ],
+      "chainage_m": 78659.03,
+      "other_node_id": 10783705419,
+      "other_coordinates": [
+        36.7772591,
+        56.2529395
+      ],
+      "distance_m": 5.16,
+      "other_way_ids": [
+        367507545
+      ],
+      "scene_id": "osm-scene-086",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    },
+    {
+      "kinds": [
+        "parallel_track_sample"
+      ],
+      "node_id": 3714246191,
+      "coordinates": [
+        36.7412383,
+        56.2950859
+      ],
+      "chainage_m": 83897.81,
+      "other_node_id": 3714246192,
+      "other_coordinates": [
+        36.7410969,
+        56.2951342
+      ],
+      "distance_m": 10.25,
+      "other_way_ids": [
+        367507540,
+        1033294924
+      ],
+      "scene_id": "osm-scene-087",
+      "review_status": "covered_by_visual_review",
+      "visual_review": "research/map_review/visual_review.json"
+    }
+  ],
+  "visual_review": "research/map_review/visual_review.json"
+}
