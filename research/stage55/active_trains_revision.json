@@ -1,0 +1,8 @@
+{
+  "purpose": "Restore currently active real trains by adding three reviewed complete templates",
+  "files": {
+    "geometry/stage55_reference_candidates.json": "59aa67f0dd0d9faf75ca37e4960f01df7008932d5676f2d08d66ae0ff27b8b77",
+    "geometry/stage55_coverage.json": "c2be8d1db88dc80ea44bbf71d5026bb62af2874e5e9f83e604408377b59392d3",
+    "docs/mapping.md": "d885d65e533ebeabce46263291faaa17b4d05e2a972c378d2a03022cf97cc774"
+  }
+}

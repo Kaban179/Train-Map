@@ -1,0 +1,58 @@
+{
+  "revision": "7fe3b3a8cc19acb0b3b60381335adb8b3463b8f31ff00974c07a41d32b8cab4f",
+  "at": "2026-11-29T19:47:28.915098+00:00",
+  "visible_now": [
+    {
+      "number": "6524",
+      "coordinates": [
+        37.514254730399024,
+        55.8676192268453
+      ]
+    },
+    {
+      "number": "6388",
+      "coordinates": [
+        37.65147031135976,
+        55.78131982269332
+      ]
+    },
+    {
+      "number": "6418",
+      "coordinates": [
+        37.335854736998414,
+        55.94145228075056
+      ]
+    },
+    {
+      "number": "6522",
+      "coordinates": [
+        36.7156576245735,
+        56.32462308116718
+      ]
+    },
+    {
+      "number": "6535",
+      "coordinates": [
+        37.55214647125551,
+        55.85027491159128
+      ]
+    }
+  ],
+  "bound_journeys": 37,
+  "quota_before": 240,
+  "quota_after": 240,
+  "source_requests": {
+    "D": 0,
+    "T": 0,
+    "S": 0
+  },
+  "independent_review": {
+    "verdict": "PASS",
+    "reviewer": "stage55_independent_review, GPT-6.1 Terra medium",
+    "manifest_sha256": "8f03aa93e5f28b5ebae98b3fd48300a9b5f8657582ac1e474f98e121e23eb6cc",
+    "active_API_positions": 4,
+    "quota_after": 240,
+    "evidence": "Three complete source sequences and SHA matched; known monotone station bindings; API coordinates on reference geometry."
+  },
+  "ui": "Coordinator verified ordinary LAN URL in mobile viewport: selected6418 blue circle/number on rails, clipped route and enabled follow. User tab left open following6418."
+}

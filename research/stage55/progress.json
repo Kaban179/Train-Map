@@ -7,10 +7,10 @@
   "remaining_checks": [],
   "version_control": "Accepted result is recorded by the Git commit containing this file.",
   "result": {
-    "revision": "c8ec6d5d660264c74634a856e3233f8edd00f64a4a21f519c32867a1d79edf4d",
+    "revision": "7fe3b3a8cc19acb0b3b60381335adb8b3463b8f31ff00974c07a41d32b8cab4f",
     "journeys": 99,
     "observations": 8511,
-    "bound_journeys": 31,
+    "bound_journeys": 37,
     "regular_refresh": "real clock >300sec; same snapshot; zero upstream attempts"
   },
   "quota": {
@@ -45,5 +45,11 @@
     "facts": "stage55_quota_facts: GPT-6 Luna medium",
     "coordinator": "root: user model configuration"
   },
-  "next_scope": "Stages 6–8 and external deployment require a separate user instruction. No GPS, VPS or 24/7 claim."
+  "next_scope": "Stages 6–8 and external deployment require a separate user instruction. No GPS, VPS or 24/7 claim.",
+  "latest_fix": {
+    "description": "Add three complete internal templates so currently active trains receive reference positions",
+    "manifest": "research/stage55/active_trains_revision.json",
+    "evidence": "research/stage55/active_trains_checks.json",
+    "verdict": "PASS"
+  }
 }

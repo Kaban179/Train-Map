@@ -2,7 +2,7 @@
   "version": "stage55-reference-overlay-1",
   "supersedes_scope": "geometry/coverage.json and geometry/catalog.json stage-3 journey availability, only for exact full templates below",
   "reference_candidate_catalog": "stage55_reference_candidates.json",
-  "logical_templates": 2,
+  "logical_templates": 5,
   "matching": "corridor_id, transport category and complete ordered provider station codes, including both endpoints; train number and date are not matching keys",
   "unsupported": "all other patterns, external or incomplete threads, ambiguity and known diversions",
   "meaning": "schedule-based estimate on reviewed reference railway; actual track, dispatch route and GPS are not established",
