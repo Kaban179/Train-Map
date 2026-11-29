@@ -14,7 +14,7 @@ GROUPS = [{'station': 'a', 'date': '2026-11-27', 'category': 'suburban', 'event'
 
 def response(request):
     if 'schedule' in request.url.path:
-        return httpx.Response(200, json={'pagination': {'total': 1, 'offset': 0, 'limit': 100}, 'schedule': [{'thread': {'uid': 'u'}}]})
+        return httpx.Response(200, json={'pagination': {'total': 1, 'offset': 0, 'limit': 100}, 'schedule': [{'departure': '2026-11-27 23:50:00', 'arrival': None, 'thread': {'uid': 'u', 'number': '1', 'transport_type': 'suburban'}}]})
     return httpx.Response(200, json={'uid': 'u', 'number': '1', 'transport_type': 'suburban', 'start_date': '2026-11-27', 'stops': [
         {'station': {'code': 'a'}, 'arrival': None, 'departure': '2026-11-27 23:50:00'},
         {'station': {'code': 'b'}, 'arrival': '2026-11-28 00:10:00', 'departure': None}]})
@@ -104,3 +104,215 @@ def test_invalid_response_is_not_cached(tmp_path):
     client.transport = httpx.MockTransport(response)
     run(client, store)
     assert store.read() is not None
+
+
+def test_validated_page_survives_exhausted_batch_and_resumes(tmp_path):
+    ledger, client, store = setup(tmp_path)
+    revision = store.publish([], NOW)
+    import sqlite3
+    with sqlite3.connect(ledger.path) as db:
+        db.execute('UPDATE quota SET batch_limit=1')
+    with pytest.raises(QuotaError):
+        run(client, store)
+    assert store.read()['revision'] == revision
+    assert ledger.snapshot()['used'] == 1
+    ledger.approve_next_batch(1, 1)
+    run(client, store)
+    assert ledger.snapshot()['used'] == 2
+    assert len(store.read()['journeys']) == 1
+
+
+def test_cached_only_collection_at_quota_ceiling(tmp_path):
+    ledger, client, store = setup(tmp_path)
+    run(client, store)
+    import sqlite3
+    with sqlite3.connect(ledger.path) as db:
+        db.execute('UPDATE quota SET used=400')
+    client.transport = httpx.MockTransport(lambda request: pytest.fail('unexpected network'))
+    run(client, store)
+    assert ledger.snapshot()['used'] == 400
+
+
+def test_budget_keeps_unresolved_observations(tmp_path):
+    import hashlib
+    import json
+    calls = []
+    def handler(request):
+        calls.append(request.url.path)
+        if 'schedule' in request.url.path:
+            return httpx.Response(200, json={'pagination': {'total': 2, 'offset': 0, 'limit': 100}, 'schedule': [{'departure': '2026-11-27 23:50:00', 'thread': {'uid': u, 'number': u, 'transport_type': 'suburban'}} for u in ('u', 'v')]})
+        uid = request.url.params['uid']
+        body = response(request).json()
+        body.update(uid=uid, number=uid)
+        return httpx.Response(200, json=body)
+    ledger, client, store = setup(tmp_path, handler, used=398)
+    revision = store.publish([], NOW)
+    run(client, store)
+    assert ledger.snapshot()['used'] == 400
+    assert len(calls) == 2 and 'thread' in calls[-1]
+    snapshot = store.read()
+    assert snapshot['revision'] != revision
+    assert len(snapshot['journeys']) == 1
+    assert len(snapshot['observations']) == 2
+    assert sum(o.linked_journey_id is None for o in snapshot['observations']) == 1
+
+
+def test_wrong_thread_event_remains_unlinked(tmp_path):
+    def handler(request):
+        result = response(request)
+        if 'schedule' in request.url.path:
+            body = result.json()
+            body['schedule'][0]['departure'] = '2026-11-27 23:51:00'
+            return httpx.Response(200, json=body)
+        return result
+    _, client, store = setup(tmp_path, handler)
+    run(client, store)
+    assert store.read()['journeys'] == []
+    assert store.read()['observations'][0].missing_reason == 'unresolved_match'
+
+
+def test_duplicate_station_sequence_cannot_link(tmp_path):
+    def handler(request):
+        result = response(request)
+        if 'schedule' in request.url.path:
+            return result
+        body = result.json()
+        body['stops'].insert(1, body['stops'][0].copy())
+        return httpx.Response(200, json=body)
+    _, client, store = setup(tmp_path, handler)
+    run(client, store)
+    assert store.read()['journeys'] == []
+    assert store.read()['observations'][0].linked_journey_id is None
+
+
+def test_invalid_thread_preserves_schedule_observation(tmp_path):
+    def handler(request):
+        result = response(request)
+        if 'schedule' in request.url.path:
+            return result
+        body = result.json()
+        body['stops'][1]['arrival'] = '2026-11-27 23:00:00'
+        return httpx.Response(200, json=body)
+    _, client, store = setup(tmp_path, handler)
+    run(client, store)
+    assert store.read()['journeys'] == []
+    assert store.read()['rejected_threads_count'] == 1
+    assert store.read()['observations'][0].missing_reason == 'unresolved_match'
+
+
+def test_selection_is_capped_at_100(tmp_path):
+    calls = []
+    def handler(request):
+        if 'schedule' in request.url.path:
+            offset = int(request.url.params['offset'])
+            rows = [{'departure': '2026-11-27 23:50:00', 'thread': {'uid': str(i), 'number': str(i), 'transport_type': 'suburban'}} for i in range(offset, min(offset + 100, 101))]
+            return httpx.Response(200, json={'pagination': {'total': 101, 'offset': offset, 'limit': 100}, 'schedule': rows})
+        uid = request.url.params['uid']
+        calls.append(uid)
+        body = response(request).json()
+        body.update(uid=uid, number=uid)
+        return httpx.Response(200, json=body)
+    ledger, client, store = setup(tmp_path, handler)
+    import sqlite3
+    with sqlite3.connect(ledger.path) as db:
+        db.execute('UPDATE quota SET batch_limit=400')
+    run(client, store)
+    assert len(calls) == 100
+    assert len(store.read()['observations']) == 101
+    assert sum(o.linked_journey_id is None for o in store.read()['observations']) == 1
+
+
+@pytest.mark.parametrize('unsafe_first', [False, True])
+def test_equivalent_thread_with_unsafe_raw_vetoes_geometry(tmp_path, unsafe_first):
+    def handler(request):
+        result = response(request)
+        if 'schedule' in request.url.path:
+            return result
+        body = result.json()
+        if (request.url.params['date'] == '2026-11-27') == unsafe_first:
+            body['truncated'] = True
+        return httpx.Response(200, json=body)
+    _, client, store = setup(tmp_path, handler)
+    groups = GROUPS + [{**GROUPS[0], 'date': '2026-11-28'}]
+    class Catalog:
+        def bind_journey(self, journey):
+            pytest.fail('unsafe equivalent response must veto binding')
+    collect(client, store, groups, corridor_id='c', timezone_name='Europe/Moscow', geometry_catalog=Catalog())
+    assert len(store.read()['journeys']) == 1
+    assert all(o.linked_journey_id for o in store.read()['observations'])
+
+
+def test_competing_multiple_sequence_vetoes_otherwise_unique_link(tmp_path):
+    def handler(request):
+        result = response(request)
+        if 'schedule' in request.url.path:
+            return result
+        body = result.json()
+        if request.url.params['date'] == '2026-11-28':
+            body['stops'].insert(1, body['stops'][0].copy())
+        return httpx.Response(200, json=body)
+    _, client, store = setup(tmp_path, handler)
+    groups = GROUPS + [{**GROUPS[0], 'date': '2026-11-28'}]
+    collect(client, store, groups, corridor_id='c', timezone_name='Europe/Moscow')
+    snapshot = store.read()
+    assert len(snapshot['journeys']) == 1
+    assert all(o.linked_journey_id is None for o in snapshot['observations'])
+
+
+def test_conflicted_identity_cannot_be_linked(tmp_path):
+    def handler(request):
+        result = response(request)
+        if 'schedule' in request.url.path:
+            return result
+        body = result.json()
+        if request.url.params['date'] == '2026-11-28':
+            body['stops'][1]['arrival'] = '2026-11-28 00:11:00'
+        return httpx.Response(200, json=body)
+    _, client, store = setup(tmp_path, handler)
+    collect(client, store, GROUPS + [{**GROUPS[0], 'date': '2026-11-28'}], corridor_id='c', timezone_name='Europe/Moscow')
+    snapshot = store.read()
+    assert snapshot['journeys'] == []
+    assert all(o.linked_journey_id is None for o in snapshot['observations'])
+
+
+@pytest.mark.parametrize('changed_first', [False, True])
+def test_nonmatching_conflicting_response_blocks_identity(tmp_path, changed_first):
+    def handler(request):
+        result = response(request)
+        if 'schedule' in request.url.path:
+            return result
+        body = result.json()
+        if (request.url.params['date'] == '2026-11-27') == changed_first:
+            body['stops'][0]['departure'] = '2026-11-27 23:51:00'
+        return httpx.Response(200, json=body)
+    _, client, store = setup(tmp_path, handler)
+    collect(client, store, GROUPS + [{**GROUPS[0], 'date': '2026-11-28'}], corridor_id='c', timezone_name='Europe/Moscow')
+    snapshot = store.read()
+    assert snapshot['journeys'] == []
+    assert all(o.linked_journey_id is None for o in snapshot['observations'])
+
+
+def test_thread_404_is_negative_cached_and_observation_published(tmp_path):
+    def handler(request):
+        if 'thread' in request.url.path:
+            return httpx.Response(404)
+        return response(request)
+    ledger, client, store = setup(tmp_path, handler)
+    run(client, store)
+    assert ledger.snapshot()['used'] == 2
+    assert store.read()['observations'][0].missing_reason == 'unresolved_match'
+    assert store.read()['rejected_threads_count'] == 1
+    assert store.status()['failure_reason'] is None
+    run(client, store)
+    assert ledger.snapshot()['used'] == 2
+    assert store.read()['rejected_threads_count'] == 1
+
+
+@pytest.mark.parametrize('status,endpoint', [(404, 'schedule'), (403, 'thread'), (500, 'thread'), (429, 'thread')])
+def test_other_source_errors_remain_fatal(tmp_path, status, endpoint):
+    def handler(request):
+        return httpx.Response(status) if endpoint in request.url.path else response(request)
+    _, client, store = setup(tmp_path, handler)
+    with pytest.raises(ProbeError):
+        run(client, store)
+    assert store.read() is None

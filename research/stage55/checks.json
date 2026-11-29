@@ -1,0 +1,135 @@
+{
+  "real_cached_examples": [
+    {
+      "number": "6802",
+      "service_date": "2026-11-29",
+      "stops": 13,
+      "geometry_id": "moscow-klin-reference-forward",
+      "source_response_sha256": "7d7fd01e1e8bfeb3ba3bd62055434783bd0f208c41672b511f7eb04101742f93",
+      "checks": [
+        {
+          "moment": "before",
+          "coordinates_present": true,
+          "method": "schedule_estimate",
+          "stale": false
+        },
+        {
+          "moment": "during",
+          "coordinates_present": true,
+          "method": "schedule_estimate",
+          "stale": false
+        },
+        {
+          "moment": "after",
+          "coordinates_present": true,
+          "method": "schedule_estimate",
+          "stale": false
+        }
+      ]
+    },
+    {
+      "number": "6501",
+      "service_date": "2026-11-29",
+      "stops": 20,
+      "geometry_id": "moscow-klin-reference-reverse",
+      "source_response_sha256": "48650aa6d5b040866b57c44d346cdec83c43150a9c40307c9cfdc2910234071b",
+      "checks": [
+        {
+          "moment": "before",
+          "coordinates_present": true,
+          "method": "schedule_estimate",
+          "stale": false
+        },
+        {
+          "moment": "during",
+          "coordinates_present": true,
+          "method": "schedule_estimate",
+          "stale": false
+        },
+        {
+          "moment": "after",
+          "coordinates_present": true,
+          "method": "schedule_estimate",
+          "stale": false
+        }
+      ]
+    }
+  ],
+  "gps_claim": false,
+  "scope": "local estimates on explicitly dated real source responses, not physical track confirmation",
+  "real_collection": {
+    "result": {
+      "status": "published",
+      "revision": "c8ec6d5d660264c74634a856e3233f8edd00f64a4a21f519c32867a1d79edf4d",
+      "day": "2026-11-29"
+    },
+    "started_at": "2026-11-29T19:14:24.422154+00:00",
+    "finished_at": "2026-11-29T19:15:28.835264+00:00",
+    "attempts": {
+      "D": 0,
+      "T": 40,
+      "S": 0
+    },
+    "quota": {
+      "used": 240,
+      "remaining": 160,
+      "approved_ceiling": 400,
+      "batch_remaining": 10,
+      "blocked": false
+    },
+    "journeys": 99,
+    "observations": 8511,
+    "bound_journeys": 31
+  },
+  "real_planned_warm_refresh": {
+    "result": {
+      "status": "published",
+      "revision": "c8ec6d5d660264c74634a856e3233f8edd00f64a4a21f519c32867a1d79edf4d",
+      "day": "2026-11-29"
+    },
+    "started_at": "2026-11-29T19:22:19.367750+00:00",
+    "finished_at": "2026-11-29T19:24:44.731147+00:00",
+    "attempts": {
+      "D": 0,
+      "T": 0,
+      "S": 0
+    },
+    "quota": {
+      "used": 240,
+      "remaining": 160,
+      "approved_ceiling": 400,
+      "batch_remaining": 10,
+      "blocked": false
+    },
+    "journeys": 99,
+    "observations": 8511,
+    "bound_journeys": 31
+  },
+  "cumulative_attempts": {
+    "D": 137,
+    "T": 103,
+    "S": 0,
+    "total": 240,
+    "note": "Includes interrupted attempt and one diagnostic404; quota never reset."
+  },
+  "python_final": "107 passed,2 skipped,1 dependencywarning outside sandbox37.41s",
+  "independent_profile": "41 passed outside sandbox",
+  "frontend": "10 tests,TypeScript,Vitebuild PASS after async split",
+  "ui": {
+    "url": "http://127.0.0.1:5173/",
+    "fixture": false,
+    "observed": "Real map and99Journey visible, source/calculation/partial labels, selected6802date2026-11-30 card with13realstops and shortclippedroutehighlight, unknowncurrentposition explicit andfollowdisabled. Closedcard; expanded background-loadedobservations; unresolved andlinkedrows annotated; Next moves1-100 to101-200 while pagescontinueappending.",
+    "viewport": "default IAB1280x720; mobile layout alreadyacceptedstage5, no new phoneclaim",
+    "upstream_requests_from_ui": 0
+  },
+  "independent_acceptance": {
+    "verdict": "PASS",
+    "manifest_sha256": "4c57ec239ccc728f8e5eabe47f3b9c9e56d8985a5eaa1fe5551669ade02b400b",
+    "files_checked": 32,
+    "profile_tests_passed": 41,
+    "all_observation_ids_matched": 8511,
+    "max_coordinate_error_m": 0,
+    "quota_after_UI_and_API": 240,
+    "limitations": "Reviewer CUA timeout; coordinator interactive evidence corroborated against API, source cache, geometry and code. No GPS, full transit, VPS or long-running claim."
+  }
+}

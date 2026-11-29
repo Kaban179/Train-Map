@@ -104,3 +104,41 @@ export function position(
       (g.coordinates[low + 1][1] - g.coordinates[low][1]) * t,
   ];
 }
+export function sliceRouteGeometry(
+  g: RouteGeometry,
+  first: number | null,
+  last: number | null,
+): [number, number][] {
+  if (
+    !g.verified ||
+    first === null ||
+    last === null ||
+    !Number.isFinite(first) ||
+    !Number.isFinite(last) ||
+    !Number.isFinite(g.length_m) ||
+    g.length_m <= 0 ||
+    first < 0 ||
+    last > g.length_m ||
+    first >= last ||
+    g.coordinates.length < 2
+  )
+    return [];
+  const { lengths, cumulative, total } = lengthsFor(g);
+  if (!Number.isFinite(total) || total <= 0) return [];
+  const a = (first / g.length_m) * total,
+    b = (last / g.length_m) * total;
+  const point = (target: number): [number, number] => {
+    let i = 0;
+    while (i < lengths.length - 1 && cumulative[i + 1] < target) i++;
+    const t = lengths[i] ? (target - cumulative[i]) / lengths[i] : 0;
+    return [
+      g.coordinates[i][0] + (g.coordinates[i + 1][0] - g.coordinates[i][0]) * t,
+      g.coordinates[i][1] + (g.coordinates[i + 1][1] - g.coordinates[i][1]) * t,
+    ];
+  };
+  return [
+    point(a),
+    ...g.coordinates.filter((_, i) => cumulative[i] > a && cumulative[i] < b),
+    point(b),
+  ];
+}

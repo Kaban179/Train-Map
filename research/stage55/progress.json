@@ -1,0 +1,49 @@
+{
+  "stage": "5.5",
+  "date": "2026-11-29",
+  "status": "accepted; implementation and remaining acceptance checks completed",
+  "manifest": "research/stage55/revision.json",
+  "manifest_sha256": "4c57ec239ccc728f8e5eabe47f3b9c9e56d8985a5eaa1fe5551669ade02b400b",
+  "remaining_checks": [],
+  "version_control": "Accepted result is recorded by the Git commit containing this file.",
+  "result": {
+    "revision": "c8ec6d5d660264c74634a856e3233f8edd00f64a4a21f519c32867a1d79edf4d",
+    "journeys": 99,
+    "observations": 8511,
+    "bound_journeys": 31,
+    "regular_refresh": "real clock >300sec; same snapshot; zero upstream attempts"
+  },
+  "quota": {
+    "used": 240,
+    "routine_ceiling": 400,
+    "reserve": 100,
+    "routine_remaining": 160,
+    "batch_remaining": 10,
+    "requests": "137D+103T including interrupted attempt and404diagnostic",
+    "window_start_utc": "2026-11-29T14:57:48.566828+00:00",
+    "window_end_utc": "2026-11-30T14:57:48.566828+00:00",
+    "provider_reset_known": false,
+    "auto_reset": false,
+    "ledger": "data/stage55/quota.sqlite",
+    "cache_store": "data/stage55/public.sqlite",
+    "safety_basis": "data/stage55/safety-window.json",
+    "batch_summary": "data/stage55/batch-summary.json",
+    "warning": "Never reset/reinitialize ledger or approve reserve automatically. Reconcile expiry. No additional live requests until request strategy reviewed."
+  },
+  "verification": "docs/verification.md",
+  "evidence": "research/stage55/checks.json",
+  "local_services": {
+    "api": "http://127.0.0.1:8000/",
+    "phone_and_desktop": "http://192.168.1.6:5173/",
+    "fixture": false,
+    "scheduler_loop_running": false
+  },
+  "operation": "The local refresh CLI supports a 300-second job interval, 24/48-hour source cache, restart and fail-closed quota window. One real planned warm refresh completed with zero upstream calls. The durable quota window is not reset automatically.",
+  "agents": {
+    "implementation": "stage55_ingestion, stage55_geometry, stage5_frontend: GPT-6.1 Terra medium",
+    "targeted_audit": "stage55_quota_safety: GPT-6.2 Astra high",
+    "facts": "stage55_quota_facts: GPT-6 Luna medium",
+    "coordinator": "root: user model configuration"
+  },
+  "next_scope": "Stages 6–8 and external deployment require a separate user instruction. No GPS, VPS or 24/7 claim."
+}

@@ -14,9 +14,10 @@ from fastapi.responses import JSONResponse
 from pydantic import AwareDatetime
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .contracts import Corridor, CorridorsResponse, JourneysResponse, Journey, PublicPositionsResponse, RouteGeometry, StatusResponse
+from .contracts import Corridor, CorridorsResponse, JourneysResponse, Journey, PublicPositionsResponse, RouteGeometry, StatusResponse, ScheduleObservationsResponse
 from .public_core import estimate_schedule
-from .public_geometry import GeometryCatalog, load_catalog
+from .public_geometry import load_catalog
+from .public_bindings import load_reference_catalog
 from .public_store import PublicStore
 
 
@@ -29,7 +30,7 @@ def default_corridors():
 def create_app(store=None, geometry_catalog=None, corridors=None):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     catalog_path = os.environ.get('RAIL_PUBLIC_GEOMETRY_CATALOG')
-    catalog = geometry_catalog if geometry_catalog is not None else (load_catalog(catalog_path) if catalog_path else GeometryCatalog())
+    catalog = geometry_catalog if geometry_catalog is not None else (load_catalog(catalog_path) if catalog_path else load_reference_catalog())
     configured_corridors = [Corridor.model_validate(c) for c in (default_corridors() if corridors is None else corridors)]
 
     @app.middleware('http')
@@ -103,6 +104,14 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
         items = sorted((j for j in s['journeys'] if j.corridor_id == corridor_id), key=lambda j: j.id)
         items, cursor = page(items, s, 'journeys', corridor_id, limit, cursor)
         return dict(journeys=items, next_cursor=cursor)
+
+    @app.get('/api/v1/public/schedule-observations', response_model=ScheduleObservationsResponse)
+    def schedule_observations(corridor_id: str = Query(..., min_length=1, max_length=256), limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
+        s = read()
+        items = sorted((o for o in s['observations'] if o.corridor_id == corridor_id), key=lambda o: o.id)
+        unresolved = sum(o.linked_journey_id is None for o in items)
+        items, cursor = page(items, s, 'schedule_observations', corridor_id, limit, cursor)
+        return dict(observations=items, unresolved_count=unresolved, rejected_threads_count=s['rejected_threads_count'], next_cursor=cursor)
 
     @app.get('/api/v1/public/journeys/{journey_id}', response_model=Journey)
     def journey(journey_id: str):

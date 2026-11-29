@@ -6,7 +6,7 @@ import type {
   RouteGeometry,
   Stations,
 } from "./api";
-import { position } from "./motion";
+import { position, sliceRouteGeometry } from "./motion";
 import {
   updateFollow,
   frozenPosition,
@@ -308,6 +308,7 @@ export default function MapView(props: Props) {
       lastBulk = 0;
     let previousRoute: GeoJSONSource | undefined;
     let previousGeometry: RouteGeometry | undefined;
+    let previousSelected: Journey | undefined;
     let previousPositions: PublicPositionSnapshot[] | undefined;
     let previousJourneys: Journey[] | undefined;
     let byId = new Map<string, PublicPositionSnapshot>();
@@ -364,22 +365,47 @@ export default function MapView(props: Props) {
       const route = m.getSource("selected-route") as GeoJSONSource | undefined;
       if (
         route &&
-        (route !== previousRoute || selectedGeometry !== previousGeometry)
+        (route !== previousRoute ||
+          selectedGeometry !== previousGeometry ||
+          selected !== previousSelected)
       ) {
+        const stops = selected?.stops || [];
+        const valid =
+          selected &&
+          selectedGeometry &&
+          selectedGeometry.id === selected.geometry_id &&
+          selectedGeometry.version === selected.geometry_version &&
+          stops.length >= 2 &&
+          stops.every(
+            (stop, i) =>
+              stop.chainage_m !== null &&
+              Number.isFinite(stop.chainage_m) &&
+              stop.chainage_m >= 0 &&
+              stop.chainage_m <= selectedGeometry.length_m &&
+              (i === 0 || stop.chainage_m >= stops[i - 1].chainage_m!),
+          );
+        const clipped = valid
+          ? sliceRouteGeometry(
+              selectedGeometry,
+              stops[0].chainage_m,
+              stops.at(-1)!.chainage_m,
+            )
+          : [];
         route.setData(
-          selectedGeometry?.verified
+          clipped.length >= 2
             ? {
                 type: "Feature",
                 properties: {},
                 geometry: {
                   type: "LineString",
-                  coordinates: selectedGeometry.coordinates,
+                  coordinates: clipped,
                 },
               }
             : { type: "FeatureCollection", features: [] },
         );
         previousRoute = route;
         previousGeometry = selectedGeometry;
+        previousSelected = selected;
       }
       if (selectedCoord && selected) {
         if (!marker) {

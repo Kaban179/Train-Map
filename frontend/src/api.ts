@@ -6,6 +6,7 @@ import type {
   CorridorsResponse,
   JourneysResponse,
   PublicPositionsResponse,
+  ScheduleObservation,
 } from "../../contracts/api";
 export type { Journey, PublicPositionSnapshot, RouteGeometry, StatusResponse };
 export type Station = {
@@ -18,22 +19,47 @@ export type Station = {
   };
 };
 export type Stations = { type: "FeatureCollection"; features: Station[] };
+class HttpError extends Error {
+  status: number;
+  constructor(status: number) {
+    super(`Ошибка загрузки (${status})`);
+    this.status = status;
+  }
+}
 async function get<T>(url: string): Promise<T> {
   const r = await fetch(url, { cache: "no-store" });
-  if (!r.ok) throw Error(`Ошибка загрузки (${r.status})`);
+  if (!r.ok) throw new HttpError(r.status);
   return r.json();
 }
-async function pages<T>(url: string, key: string): Promise<T[]> {
+async function pages<T>(
+  url: string,
+  key: string,
+  optionalFirst404 = false,
+  onPage?: (items: T[]) => void,
+): Promise<T[]> {
   let cursor: string | null = null;
   const all: T[] = [];
   do {
-    const page: Record<string, unknown> = await get(
-      url +
-        (url.includes("?") ? "&" : "?") +
-        "limit=100" +
-        (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""),
-    );
+    let page: Record<string, unknown>;
+    try {
+      page = await get(
+        url +
+          (url.includes("?") ? "&" : "?") +
+          "limit=100" +
+          (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""),
+      );
+    } catch (e) {
+      if (
+        optionalFirst404 &&
+        !cursor &&
+        e instanceof HttpError &&
+        e.status === 404
+      )
+        return [];
+      throw e;
+    }
     all.push(...(page[key] as T[]));
+    onPage?.([...all]);
     cursor = page.next_cursor as string | null;
   } while (cursor);
   return all;
@@ -60,7 +86,14 @@ export async function load() {
       "positions",
     ),
   ]);
-  return { corridor, stations, status, journeys, positions };
+  return {
+    corridor,
+    stations,
+    status,
+    journeys,
+    positions,
+    observations: [] as ScheduleObservation[],
+  };
 }
 export function geometry(id: string, version: string) {
   return get<RouteGeometry>(
@@ -68,5 +101,17 @@ export function geometry(id: string, version: string) {
       encodeURIComponent(id) +
       "?version=" +
       encodeURIComponent(version),
+  );
+}
+
+export function loadObservations(
+  query: string,
+  onPage?: (items: ScheduleObservation[]) => void,
+) {
+  return pages<ScheduleObservation>(
+    "/api/v1/public/schedule-observations" + query,
+    "observations",
+    true,
+    onPage,
   );
 }

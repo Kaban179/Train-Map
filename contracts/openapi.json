@@ -788,6 +788,159 @@
         "title": "RouteGeometry",
         "type": "object"
       },
+      "ScheduleObservation": {
+        "additionalProperties": false,
+        "properties": {
+          "arrival_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrival Utc"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "corridor_id": {
+            "title": "Corridor Id",
+            "type": "string"
+          },
+          "departure_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departure Utc"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "linked_journey_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Journey Id"
+          },
+          "missing_reason": {
+            "anyOf": [
+              {
+                "const": "unresolved_match",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Reason"
+          },
+          "query_date": {
+            "format": "date",
+            "title": "Query Date",
+            "type": "string"
+          },
+          "query_event": {
+            "enum": [
+              "arrival",
+              "departure"
+            ],
+            "title": "Query Event",
+            "type": "string"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "source": {
+            "const": "yandex",
+            "title": "Source",
+            "type": "string"
+          },
+          "station_id": {
+            "title": "Station Id",
+            "type": "string"
+          },
+          "train_number": {
+            "title": "Train Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "corridor_id",
+          "source",
+          "train_number",
+          "category",
+          "station_id",
+          "arrival_utc",
+          "departure_utc",
+          "query_date",
+          "query_event",
+          "received_at",
+          "linked_journey_id",
+          "missing_reason"
+        ],
+        "title": "ScheduleObservation",
+        "type": "object"
+      },
+      "ScheduleObservationsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleObservation"
+            },
+            "title": "Observations",
+            "type": "array"
+          },
+          "rejected_threads_count": {
+            "minimum": 0.0,
+            "title": "Rejected Threads Count",
+            "type": "integer"
+          },
+          "unresolved_count": {
+            "minimum": 0.0,
+            "title": "Unresolved Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "observations",
+          "unresolved_count",
+          "rejected_threads_count",
+          "next_cursor"
+        ],
+        "title": "ScheduleObservationsResponse",
+        "type": "object"
+      },
       "Selection": {
         "additionalProperties": false,
         "properties": {
@@ -3130,6 +3283,161 @@
           }
         },
         "summary": "Public Positions"
+      }
+    },
+    "/api/v1/public/schedule-observations": {
+      "get": {
+        "operationId": "schedule_observations_api_v1_public_schedule_observations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "corridor_id",
+            "required": true,
+            "schema": {
+              "title": "Corridor Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleObservationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds or HTTP date",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Schedule Observations"
       }
     },
     "/api/v1/public/status": {

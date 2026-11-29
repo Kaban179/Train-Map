@@ -13,7 +13,9 @@ MAX_RESPONSE = 2_000_000
 
 
 class ProbeError(RuntimeError):
-    pass
+    def __init__(self, message, *, status_code=None):
+        super().__init__(message)
+        self.status_code = status_code
 
 
 class ProbeClient:
@@ -44,7 +46,7 @@ class ProbeClient:
                     if response.status_code != 200:
                         if response.status_code in (401, 403):
                             self.ledger.block_until(datetime.max.replace(tzinfo=timezone.utc))
-                        raise ProbeError("source refused request; manual review required")
+                        raise ProbeError("source refused request; manual review required", status_code=response.status_code)
                     body = bytearray()
                     for chunk in response.iter_bytes():
                         body.extend(chunk)

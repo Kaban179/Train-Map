@@ -1,11 +1,14 @@
 """Bounded, atomic Yandex collection; no network calls from the HTTP service."""
 from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 import hashlib
 import json
 import logging
 
 from rail_tracker.public_normalize import normalize_thread
 from rail_tracker.schedule_probe import ProbeClient, ProbeError
+from rail_tracker.quota import QuotaError
+from rail_tracker.public_bindings import raw_response_allows_binding
 
 
 class ProductionLedger:
@@ -48,13 +51,15 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
 
     source_times = []
     fetched = []
-    pending_cache = []
+    def make_cache_key(endpoint, params):
+        return hashlib.sha256(json.dumps([endpoint, params], sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
     def request(endpoint, params):
-        key = hashlib.sha256(json.dumps([endpoint, params], sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+        key = make_cache_key(endpoint, params)
         cached = store.cache_get(key, receipt, 86400 if endpoint == 'schedule' else 172800)
         if cached is not None:
             source_times.append(cached[0])
-            return cached[1]
+            return cached[1], None, cached[0]
         try:
             for name in ('httpx', 'httpcore', 'httpcore.connection', 'httpcore.http11', 'httpcore.http2', 'httpcore.proxy', 'httpcore.socks_proxy'):
                 logging.getLogger(name).disabled = True
@@ -62,12 +67,12 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
             encoded = json.dumps(result, ensure_ascii=False)
             if client._key in encoded:
                 raise ProbeError('unsafe source response')
-            pending_cache.append((key, result))
             source_times.append(receipt)
             fetched.append(True)
-            return result
-        except Exception:
-            store.record_failure(receipt)
+            return result, key, receipt
+        except Exception as exc:
+            if not (endpoint == 'thread' and isinstance(exc, ProbeError) and exc.status_code == 404):
+                store.record_failure(receipt)
             raise
     requests = set()
     for group in groups:
@@ -83,10 +88,11 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
     if len(requests) != len(groups):
         raise ValueError('duplicate group')
     threads = set()
+    observations = []
     for station, day, category, event in sorted(requests):
         offset, total = 0, None
         while True:
-            response = request('schedule', {'station': station, 'date': day, 'transport_types': category,
+            response, cache_key, source_at = request('schedule', {'station': station, 'date': day, 'transport_types': category,
                 'event': event, 'limit': 100, 'offset': offset, 'format': 'json'})
             pagination, rows = response.get('pagination'), response.get('schedule')
             if not isinstance(pagination, dict) or not isinstance(rows, list):
@@ -95,37 +101,139 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
             if type(count) is not int or count < 0 or pagination.get('offset') != offset or pagination.get('limit') != 100 or len(rows) > 100 or offset + len(rows) > count or (total is not None and total != count):
                 raise ProbeError('invalid pagination')
             total = count
-            for row in rows:
+            for index, row in enumerate(rows):
                 thread = row.get('thread') if isinstance(row, dict) else None
                 uid = thread.get('uid') if isinstance(thread, dict) else None
                 if not isinstance(uid, str) or not uid:
                     raise ProbeError('invalid thread reference')
+                number = thread.get('number')
+                if not isinstance(number, str) or not number.strip() or thread.get('transport_type') != category:
+                    raise ProbeError('invalid schedule identity')
+                def timestamp(value):
+                    if value is None:
+                        return None
+                    if not isinstance(value, str):
+                        raise ProbeError('invalid event time')
+                    parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
+                    return (parsed if parsed.tzinfo else parsed.replace(tzinfo=ZoneInfo(timezone_name))).astimezone(timezone.utc)
+                arrival, departure = timestamp(row.get('arrival')), timestamp(row.get('departure'))
+                if (arrival if event == 'arrival' else departure) is None or (arrival and departure and arrival > departure):
+                    raise ProbeError('invalid queried event')
+                evidence = [station, day, category, event, offset, index, uid, number,
+                            arrival.isoformat() if arrival else None, departure.isoformat() if departure else None]
+                oid = hashlib.sha256(json.dumps(evidence, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
+                title = thread.get('title') or ''
+                if not isinstance(title, str):
+                    raise ProbeError('invalid title')
+                obs = dict(id=oid, corridor_id=corridor_id, source='yandex', train_number=number,
+                           category=category, station_id=station, arrival_utc=arrival, departure_utc=departure,
+                           query_date=day, query_event=event, received_at=source_at,
+                           linked_journey_id=None, missing_reason='unresolved_match')
+                observations.append((obs, uid, day, title))
                 threads.add((uid, day))
             offset += len(rows)
+            if offset != total and not rows:
+                raise ProbeError('incomplete pagination')
+            if cache_key is not None:
+                store.cache_put(cache_key, receipt, response)
             if offset == total:
                 break
-            if not rows:
-                raise ProbeError('incomplete pagination')
     previous = store.read()
     prior_aliases = previous['aliases'] if previous else {}
     results = {}
-    for uid, day in sorted(threads):
-        response = request('thread', {'uid': uid, 'date': day, 'format': 'json'})
+    def priority(target):
+        relevant = [(o, t) for o, uid, day, t in observations if (uid, day) == target]
+        preferred = any((t.casefold().split(' — ')[0].strip().startswith(('москва', 'крюково', 'клин'))) for _, t in relevant)
+        near = any(abs((o[o['query_event'] + '_utc'] - receipt).total_seconds()) <= 7200 for o, _ in relevant)
+        night = any((o[o['query_event'] + '_utc'].date().isoformat() != o['query_date']) for o, _ in relevant)
+        examples = any(o['train_number'].replace(' ', '') in ('6501', '6802') for o, _ in relevant)
+        return (not examples, not (preferred and near), not preferred, not night, target)
+    matches = {}
+    binding_allowed = {}
+    vetoed = set()
+    seen = {}
+    rejected = 0
+    conflicted = set()
+    plan_key = make_cache_key('thread-selection-v1', sorted(requests))
+    saved_plan = store.cache_get(plan_key, receipt, 86400)
+    if saved_plan is None:
+        selected = sorted(threads, key=priority)[:100]
+        store.cache_put(plan_key, receipt, selected)
+    else:
+        selected = [tuple(item) for item in saved_plan[1]]
+        if len(selected) > 100 or len(set(selected)) != len(selected) or not set(selected) <= threads:
+            raise ProbeError('invalid cached selection')
+    for uid, day in selected:
+        params = {'uid': uid, 'date': day, 'format': 'json'}
+        negative_key = make_cache_key('thread-not-found-v1', params)
+        negative = store.cache_get(negative_key, receipt, 3600)
+        if negative is not None and negative[1] == {'status': 404}:
+            source_times.append(negative[0])
+            rejected += 1
+            continue
+        cached = store.cache_get(make_cache_key('thread', params), receipt, 172800)
+        quota = client.ledger.ledger.snapshot()
+        if cached is None and quota['used'] >= min(400, quota['approved_ceiling']):
+            continue
+        try:
+            response, cache_key, _ = request('thread', params)
+        except ProbeError as exc:
+            if exc.status_code != 404:
+                raise
+            store.cache_put(negative_key, receipt, {'status': 404})
+            source_times.append(receipt)
+            fetched.append(True)
+            rejected += 1
+            continue
         # Only an explicitly dated origin response can establish a service date.
-        origin_day = date.fromisoformat(response.get('start_date', ''))
-        cancellation = response.get('cancelled', False)
-        if type(cancellation) is not bool:
-            raise ProbeError('invalid explicit cancellation')
-        item = normalize_thread(response, service_date=origin_day, origin_timezone=timezone_name,
-                                corridor_id=corridor_id, cancelled=cancellation)
-        if item.uid_alias != uid:
-            raise ProbeError('thread UID mismatch')
+        try:
+            origin_day = date.fromisoformat(response.get('start_date', ''))
+            cancellation = response.get('cancelled', False)
+            if type(cancellation) is not bool:
+                raise ValueError('invalid explicit cancellation')
+            item = normalize_thread(response, service_date=origin_day, origin_timezone=timezone_name,
+                                    corridor_id=corridor_id, cancelled=cancellation)
+            if item.uid_alias != uid:
+                raise ValueError('thread UID mismatch')
+        except (ValueError, TypeError, AttributeError):
+            rejected += 1
+            continue
+        if cache_key is not None:
+            store.cache_put(cache_key, receipt, response)
         identity = item.journey.id
+        binding_allowed[identity] = binding_allowed.get(identity, True) and raw_response_allows_binding(response, item.journey)
+        prior = seen.get(identity)
+        if prior is not None and (prior.uid_alias != uid or prior.journey != item.journey or prior.cancelled != item.cancelled):
+            conflicted.add(identity)
+            results.pop(identity, None)
+            rejected += 1
+        else:
+            seen[identity] = item
+        matching = []
+        for obs, obs_uid, obs_day, _ in observations:
+            if obs_uid != uid or obs['train_number'] != item.journey.train_number or obs['category'] != item.journey.category:
+                continue
+            candidates = [s for s in item.journey.stops if s.station_id == obs['station_id']
+                          and all(obs[k] is None or obs[k] == getattr(s, k) for k in ('arrival_utc', 'departure_utc'))]
+            if len(candidates) == 1:
+                matching.append(obs['id'])
+            elif len(candidates) > 1:
+                vetoed.add(obs['id'])
+        if not matching:
+            continue
+        for oid in matching:
+            matches.setdefault(oid, set()).add(identity)
+        if identity in conflicted:
+            rejected += 1
+            continue
         if identity in results:
             previous_item = results[identity]
             if previous_item.uid_alias == uid and previous_item.journey == item.journey and previous_item.cancelled == item.cancelled:
                 continue
-            raise ProbeError('ambiguous journey identity')
+            conflicted.add(identity)
+            del results[identity]
+            rejected += 1
+            continue
         old = prior_aliases.get(identity, [])
         approval = approved_aliases.get(identity, {})
         if old and uid not in old and not (isinstance(approval, dict) and uid in approval.get('uids', []) and isinstance(approval.get('evidence'), str) and approval['evidence'].strip()):
@@ -133,9 +241,12 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
         results[identity] = item
     aliases = {identity: sorted(set(prior_aliases.get(identity, []) + [item.uid_alias]))
                for identity, item in results.items()}
-    for key, value in pending_cache:
-        store.cache_put(key, receipt, value)
-    journeys = [geometry_catalog.bind_journey(item.journey) if geometry_catalog else item.journey for item in results.values()]
-    return store.publish(journeys, min(source_times, default=receipt), 'partial',
+    journeys = [geometry_catalog.bind_journey(item.journey) if geometry_catalog and binding_allowed[identity] else item.journey for identity, item in results.items()]
+    for obs, _, _, _ in observations:
+        candidates = matches.get(obs['id'], set())
+        if len(candidates) == 1 and obs['id'] not in vetoed and not candidates.intersection(conflicted):
+            obs['linked_journey_id'] = next(iter(candidates))
+            obs['missing_reason'] = None
+    return store.publish(journeys, min(source_times, default=receipt), 'partial', observations=[o for o, _, _, _ in observations], rejected_threads_count=rejected,
                          cancelled=[identity for identity, item in results.items() if item.cancelled], aliases=aliases,
                          source_refreshed=bool(fetched))

@@ -478,3 +478,19 @@ footer {
   top: 50%;
   transform: translateY(-50%);
 }
+.observations {
+  border-top: 1px solid var(--border);
+  padding: 12px 4px;
+  font-size: 12px;
+}
+.observations summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.observation {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}

@@ -12,6 +12,8 @@ export type PositionsResponse = { "generated_at": string; "positions": Array<Pos
 export type PublicPositionSnapshot = { "journey_id": string; "geometry_id": string | null; "geometry_version": string | null; "calculated_at": string; "coordinates": [number, number] | null; "missing_reason": "no_data" | "no_schedule" | "unresolved_match" | "stale" | "outside_coverage" | "cancelled" | "insufficient_geometry" | "source_unavailable" | null; "method": "schedule_estimate" | null; "source_observed_at": string | null; "source_received_at": string | null; "source": "yandex"; "stale": boolean; };
 export type PublicPositionsResponse = { "generated_at": string; "positions": Array<PublicPositionSnapshot>; "next_cursor": string | null; };
 export type RouteGeometry = { "id": string; "version": string; "coordinates": Array<[number, number]>; "length_m": number; "provenance": "osm"; "license": string; "imported_at": string; "checksum": string; "verified": boolean; };
+export type ScheduleObservation = { "id": string; "corridor_id": string; "source": "yandex"; "train_number": string; "category": string; "station_id": string; "arrival_utc": string | null; "departure_utc": string | null; "query_date": string; "query_event": "arrival" | "departure"; "received_at": string; "linked_journey_id": string | null; "missing_reason": "unresolved_match" | null; };
+export type ScheduleObservationsResponse = { "observations": Array<ScheduleObservation>; "unresolved_count": number; "rejected_threads_count": number; "next_cursor": string | null; };
 export type Selection = { "journey_ids": Array<string>; "polling_interval_seconds"?: 300; };
 export type SessionCredentials = { "password": string; };
 export type SourceStatus = { "source": "yandex"; "state": "ok" | "stale" | "unavailable" | "unknown" | "policy_blocked"; "last_success_at": string | null; "last_event_at": string | null; "failure_reason": string | null; };
@@ -49,6 +51,9 @@ export interface Paths {
   };
   "/api/v1/public/positions": {
     get: { parameters: { "corridor_id": string; "at"?: string | null; "limit"?: number; "cursor"?: string | null; }; body: never; responses: { "200": PublicPositionsResponse; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };
+  };
+  "/api/v1/public/schedule-observations": {
+    get: { parameters: { "corridor_id": string; "limit"?: number; "cursor"?: string | null; }; body: never; responses: { "200": ScheduleObservationsResponse; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };
   };
   "/api/v1/public/status": {
     get: { parameters: {  }; body: never; responses: { "200": StatusResponse; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };

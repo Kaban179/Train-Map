@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import MapView from "./MapView";
-import { load, geometry, type RouteGeometry, type Stations } from "./api";
+import {
+  load,
+  geometry,
+  loadObservations,
+  type RouteGeometry,
+  type Stations,
+} from "./api";
+import type { ScheduleObservation } from "../../contracts/api";
 import "./style.css";
 type Data = Awaited<ReturnType<typeof load>>;
 const reason: Record<string, string> = {
@@ -30,6 +37,11 @@ function App() {
       features: [],
     }),
     [benchmark, setBenchmark] = useState(""),
+    [scheduleRows, setScheduleRows] = useState<ScheduleObservation[]>([]),
+    [scheduleLoading, setScheduleLoading] = useState(false),
+    [scheduleError, setScheduleError] = useState(""),
+    [observationPage, setObservationPage] = useState(0),
+    [observationsOpen, setObservationsOpen] = useState(false),
     [lastSuccess, setLastSuccess] = useState(0),
     [clock, setClock] = useState(Date.now()),
     [data, setData] = useState<Data | null>(null),
@@ -107,6 +119,40 @@ function App() {
     return () => clearInterval(timer);
   }, [refresh]);
   useEffect(() => {
+    const id = data?.corridor.id;
+    if (!id || id === "test") return;
+    let alive = true,
+      running = false;
+    const run = async () => {
+      if (running) return;
+      running = true;
+      setScheduleLoading(true);
+      setScheduleError("");
+      try {
+        const rows = await loadObservations(
+          "?corridor_id=" + encodeURIComponent(id),
+          (partial) => {
+            if (alive) setScheduleRows(partial);
+          },
+        );
+        if (alive) setScheduleRows(rows);
+      } catch (e) {
+        if (alive)
+          setScheduleError(e instanceof Error ? e.message : "Ошибка загрузки");
+      } finally {
+        running = false;
+        if (alive) setScheduleLoading(false);
+      }
+    };
+    setScheduleRows([]);
+    run();
+    const timer = setInterval(run, 300000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [data?.corridor.id]);
+  useEffect(() => {
     const t = setInterval(() => setClock(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
@@ -176,6 +222,28 @@ function App() {
       ) || [],
     [data, category, onlyFav, favorites, query, stationNames],
   );
+  const observations = useMemo(
+    () =>
+      scheduleRows.filter(
+        (o) =>
+          (category === "all" || o.category === category) &&
+          !onlyFav &&
+          (!query ||
+            [
+              o.train_number,
+              stationNames.get(o.station_id) || o.station_id,
+            ].some((x) => x.toLowerCase().includes(query.toLowerCase()))),
+      ),
+    [scheduleRows, category, onlyFav, query, stationNames],
+  );
+  useEffect(() => {
+    setObservationPage(0);
+  }, [query, category, onlyFav]);
+  useEffect(() => {
+    setObservationPage((p) =>
+      Math.min(p, Math.max(0, Math.ceil(observations.length / 100) - 1)),
+    );
+  }, [observations.length]);
   useEffect(() => {
     if (selected && !journeys.some((j) => j.id === selected)) {
       setSelected(null);
@@ -384,13 +452,16 @@ function App() {
             onChange={(e) => setCategory(e.target.value)}
           >
             <option value="all">Все поезда</option>
-            {[...new Set(data?.journeys.map((j) => j.category) || [])].map(
-              (c) => (
-                <option key={c} value={c}>
-                  {categoryName(c)}
-                </option>
-              ),
-            )}
+            {[
+              ...new Set([
+                ...(data?.journeys.map((j) => j.category) || []),
+                ...scheduleRows.map((o) => o.category),
+              ]),
+            ].map((c) => (
+              <option key={c} value={c}>
+                {categoryName(c)}
+              </option>
+            ))}
           </select>
           <button
             className={onlyFav ? "active" : ""}
@@ -446,7 +517,9 @@ function App() {
               >
                 <span className="train-dot" />
                 <span className="train-text">
-                  <b>№ {j.train_number}</b>
+                  <b>
+                    № {j.train_number} · {j.service_date}
+                  </b>
                   <small>
                     {stationNames.get(j.stops[0]?.station_id) ||
                       j.stops[0]?.station_id}{" "}
@@ -464,6 +537,84 @@ function App() {
               </button>
             );
           })}
+          {(observations.length > 0 || scheduleLoading || scheduleError) && (
+            <details
+              className="observations"
+              onToggle={(e) => setObservationsOpen(e.currentTarget.open)}
+            >
+              <summary>
+                Расписание станций · {observations.length} записей{" "}
+                {scheduleLoading ? "· загрузка…" : ""}{" "}
+                {scheduleError ? "· ошибка загрузки" : ""}
+              </summary>
+              {scheduleError && (
+                <p className="notice">
+                  Ошибка загрузки расписаний станций: {scheduleError}. Показаны
+                  доступные записи.
+                </p>
+              )}
+              {observationsOpen &&
+                observations
+                  .slice(observationPage * 100, (observationPage + 1) * 100)
+                  .map((o) => (
+                    <div className="observation" key={o.id}>
+                      <b>
+                        № {o.train_number} · {categoryName(o.category)}
+                      </b>
+                      <span>
+                        {stationNames.get(o.station_id) || o.station_id} ·{" "}
+                        {o.query_event === "arrival"
+                          ? "прибытие"
+                          : "отправление"}
+                        :{" "}
+                        {(() => {
+                          const v =
+                            o.query_event === "arrival"
+                              ? o.arrival_utc
+                              : o.departure_utc;
+                          return v
+                            ? new Date(v).toLocaleString("ru-RU", {
+                                timeZone: "Europe/Moscow",
+                                dateStyle: "short",
+                                timeStyle: "short",
+                              })
+                            : "время неизвестно";
+                        })()}
+                      </span>
+                      <small>
+                        {o.linked_journey_id
+                          ? "Сопоставлено с рейсом"
+                          : "Рейс не сопоставлен · позиция неизвестна"}{" "}
+                        · дата запроса: {o.query_date} · Яндекс Расписания
+                      </small>
+                    </div>
+                  ))}
+              {observationsOpen && observations.length > 0 && (
+                <div className="observation-pages">
+                  <button
+                    disabled={observationPage === 0}
+                    onClick={() => setObservationPage((p) => p - 1)}
+                  >
+                    Назад
+                  </button>
+                  <span>
+                    {" "}
+                    {observationPage * 100 + 1}–
+                    {Math.min((observationPage + 1) * 100, observations.length)}{" "}
+                    из {observations.length}{" "}
+                  </span>
+                  <button
+                    disabled={
+                      (observationPage + 1) * 100 >= observations.length
+                    }
+                    onClick={() => setObservationPage((p) => p + 1)}
+                  >
+                    Далее
+                  </button>
+                </div>
+              )}
+            </details>
+          )}
         </div>
         <footer>
           Данные: Яндекс Расписания · карта: OpenFreeMap / © OpenStreetMap

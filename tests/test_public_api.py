@@ -132,7 +132,7 @@ def test_collector_configured_binding_to_api(tmp_path):
     catalog = load_catalog(path)
     def handler(request):
         if 'schedule' in request.url.path:
-            return httpx.Response(200, json={'pagination': {'total': 1, 'offset': 0, 'limit': 100}, 'schedule': [{'thread': {'uid': 'u'}}]})
+            return httpx.Response(200, json={'pagination': {'total': 1, 'offset': 0, 'limit': 100}, 'schedule': [{'departure': '2026-01-01 00:00:00', 'thread': {'uid': 'u', 'number': '1', 'transport_type': 'train'}}]})
         return httpx.Response(200, json=raw)
     ledger = QuotaLedger(tmp_path / 'quota.db')
     ledger.initialize(now - timedelta(hours=1), now + timedelta(hours=1), 0)
@@ -143,4 +143,40 @@ def test_collector_configured_binding_to_api(tmp_path):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app(store, load_catalog(path))), base_url='http://test') as http:
             result = await http.get('/api/v1/public/positions', params={'corridor_id': 'c', 'at': '2026-01-01T00:10:00Z'})
             assert result.json()['positions'][0]['coordinates'][0] == pytest.approx(37.0005)
+    asyncio.run(run())
+
+
+def test_reference_catalog_collector_to_default_api(tmp_path, monkeypatch):
+    from rail_tracker.public_bindings import load_reference_catalog
+    monkeypatch.delenv('RAIL_PUBLIC_GEOMETRY_CATALOG', raising=False)
+    catalog = load_reference_catalog()
+    variant = catalog.variants[0]
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    def thread(uid, stations):
+        return {'uid': uid, 'number': uid, 'transport_type': variant['category'], 'start_date': '2026-01-01',
+                'stops': [{'station': {'code': station},
+                           'arrival': (start + timedelta(minutes=i)).strftime('%Y-%m-%d %H:%M:%S') if i else None,
+                           'departure': (start + timedelta(minutes=i)).strftime('%Y-%m-%d %H:%M:%S') if i < len(stations)-1 else None}
+                          for i, station in enumerate(stations)]}
+    known = thread('known', variant['stations'])
+    unknown = thread('unknown', ['unknown-a', 'unknown-b'])
+    def handler(request):
+        if 'schedule' in request.url.path:
+            return httpx.Response(200, json={'pagination': {'total': 2, 'offset': 0, 'limit': 100}, 'schedule': [{'departure': '2026-01-01 00:00:00', 'thread': {'uid': uid, 'number': uid, 'transport_type': variant['category']}} for uid in ('known', 'unknown')]})
+        return httpx.Response(200, json=known if request.url.params['uid'] == 'known' else unknown)
+    now = datetime.now(timezone.utc)
+    ledger = QuotaLedger(tmp_path / 'quota.db')
+    ledger.initialize(now - timedelta(hours=1), now + timedelta(hours=1), 0)
+    client = ProbeClient('secret', ProductionLedger(ledger), transport=httpx.MockTransport(handler))
+    store = PublicStore(tmp_path / 'public.db')
+    collect(client, store, [{'station': variant['stations'][0], 'date': '2026-01-01', 'category': variant['category'], 'event': 'departure'}], corridor_id='moscow-klin', timezone_name='UTC', geometry_catalog=catalog)
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app(store)), base_url='http://test') as http:
+            result = await http.get('/api/v1/public/positions', params={'corridor_id': 'moscow-klin', 'at': '2026-01-01T00:00:30Z'})
+            positions = result.json()['positions']
+            assert len(positions) == 1
+            assert positions[0]['coordinates'] is not None
+            observations = (await http.get('/api/v1/public/schedule-observations', params={'corridor_id': 'moscow-klin'})).json()
+            assert len(observations['observations']) == 2
+            assert observations['unresolved_count'] == 1
     asyncio.run(run())

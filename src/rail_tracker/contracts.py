@@ -76,6 +76,35 @@ class JourneysResponse(Model):
     journeys: list[Journey]
     next_cursor: str | None
 
+class ScheduleObservation(Model):
+    id: str
+    corridor_id: str
+    source: Literal['yandex']
+    train_number: str
+    category: str
+    station_id: str
+    arrival_utc: AwareDatetime | None
+    departure_utc: AwareDatetime | None
+    query_date: date
+    query_event: Literal['arrival', 'departure']
+    received_at: AwareDatetime
+    linked_journey_id: str | None
+    missing_reason: Literal['unresolved_match'] | None
+
+    @model_validator(mode='after')
+    def valid_event(self):
+        if getattr(self, self.query_event + '_utc') is None:
+            raise ValueError('queried event time required')
+        if (self.linked_journey_id is None) != (self.missing_reason is not None):
+            raise ValueError('unlinked observation requires reason')
+        return self
+
+class ScheduleObservationsResponse(Model):
+    observations: list[ScheduleObservation]
+    unresolved_count: int = Field(ge=0)
+    rejected_threads_count: int = Field(ge=0)
+    next_cursor: str | None
+
 class RouteGeometry(Model):
     id: str
     version: str
@@ -181,6 +210,8 @@ errors = {400: {'model': ErrorResponse}, 409: {'model': ErrorResponse}, 429: {'m
 def corridors(limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
 @app.get('/api/v1/public/journeys', response_model=JourneysResponse, responses=errors)
 def journeys(corridor_id: str, limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
+@app.get('/api/v1/public/schedule-observations', response_model=ScheduleObservationsResponse, responses=errors)
+def schedule_observations(corridor_id: str, limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
 @app.get('/api/v1/public/journeys/{journey_id}', response_model=Journey, responses=errors)
 def journey(journey_id: str): raise NotImplementedError
 @app.get('/api/v1/public/positions', response_model=PublicPositionsResponse, responses=errors)

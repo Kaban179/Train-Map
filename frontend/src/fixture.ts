@@ -104,6 +104,7 @@ export function fixture(stations: Stations, coordinates: [number, number][]) {
       status,
       journeys,
       positions,
+      observations: [],
     },
     geometry: g,
   };

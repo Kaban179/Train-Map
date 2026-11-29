@@ -4,7 +4,7 @@ import json
 import sqlite3
 from datetime import datetime, timezone
 
-from rail_tracker.contracts import Journey
+from rail_tracker.contracts import Journey, ScheduleObservation
 
 
 class PublicStore:
@@ -32,7 +32,7 @@ class PublicStore:
     def connect(self):
         return sqlite3.connect(self.path, timeout=30)
 
-    def publish(self, journeys, received_at, coverage='partial', *, cancelled=(), aliases=None, source_refreshed=True):
+    def publish(self, journeys, received_at, coverage='partial', *, cancelled=(), aliases=None, source_refreshed=True, observations=(), rejected_threads_count=0):
         if received_at.tzinfo is None or received_at.utcoffset() is None:
             raise ValueError('received_at must be timezone-aware')
         if coverage not in ('partial', 'complete', 'unknown', 'unavailable'):
@@ -47,7 +47,12 @@ class PublicStore:
             raise ValueError('invalid snapshot metadata')
         if any(not isinstance(v, list) or not v or any(not isinstance(x, str) or not x for x in v) or len(set(v)) != len(v) for v in aliases.values()):
             raise ValueError('invalid aliases')
-        payload = json.dumps({'journeys': [j.model_dump(mode='json') for j in parsed], 'cancelled': cancelled, 'aliases': aliases}, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+        observed = [ScheduleObservation.model_validate(o) for o in observations]
+        if len({o.id for o in observed}) != len(observed) or any(o.linked_journey_id is not None and o.linked_journey_id not in ids for o in observed):
+            raise ValueError('invalid observation identity or link')
+        if type(rejected_threads_count) is not int or rejected_threads_count < 0:
+            raise ValueError('invalid rejected thread count')
+        payload = json.dumps({'journeys': [j.model_dump(mode='json') for j in parsed], 'cancelled': cancelled, 'aliases': aliases, 'observations': [o.model_dump(mode='json') for o in observed], 'rejected_threads_count': rejected_threads_count}, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
         receipt = received_at.astimezone(timezone.utc).isoformat()
         revision = hashlib.sha256((payload + '\n' + receipt + '\n' + coverage).encode()).hexdigest()
         with self.connect() as db:
@@ -69,6 +74,8 @@ class PublicStore:
         return {'revision': row[0], 'received_at': datetime.fromisoformat(row[1]), 'coverage': row[2],
                 'journeys': [Journey.model_validate(j) for j in payload['journeys']],
                 'cancelled': payload['cancelled'], 'aliases': payload['aliases'],
+                'observations': [ScheduleObservation.model_validate(o) for o in payload.get('observations', [])],
+                'rejected_threads_count': payload.get('rejected_threads_count', 0),
                 'last_event_at': None,
                 'failure_reason': state[1] if state else None}
 

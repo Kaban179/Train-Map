@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { position } from "../src/motion.ts";
+import { position, sliceRouteGeometry } from "../src/motion.ts";
 const t = "2026-01-01T10:";
 const stop = (n, c, a, d) => ({
   station_id: String(n),
@@ -53,4 +53,31 @@ test("unverified, mismatched, stale and absent positions cannot invent a locatio
   );
   assert.deepEqual(position(j, { ...p, stale: true }, g, at("05")), [0, 0]);
   assert.equal(position(j, { ...p, coordinates: null }, g, at("05")), null);
+});
+test("short routes retain bends and clip endpoints on forward and reverse geometry", () => {
+  const bend = {
+    ...g,
+    coordinates: [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+    ],
+    length_m: 1000,
+  };
+  for (const route of [
+    bend,
+    { ...bend, coordinates: [...bend.coordinates].reverse() },
+  ]) {
+    const clipped = sliceRouteGeometry(route, 250, 750);
+    assert.equal(clipped.length, 3);
+    assert.deepEqual(clipped[1], route.coordinates[1]);
+    assert.ok(Math.abs(clipped[0][0] - route.coordinates[0][0]) < 0.51);
+    assert.ok(Math.abs(clipped[2][1] - route.coordinates[2][1]) < 0.51);
+  }
+  assert.deepEqual(sliceRouteGeometry(bend, 750, 250), []);
+  assert.deepEqual(sliceRouteGeometry(bend, null, 500), []);
+  assert.deepEqual(
+    sliceRouteGeometry({ ...bend, verified: false }, 0, 500),
+    [],
+  );
 });
