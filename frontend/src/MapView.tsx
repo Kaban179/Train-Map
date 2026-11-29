@@ -390,12 +390,17 @@ export default function MapView(props: Props) {
           const pill = document.createElement("span");
           pill.className = "train-pill";
           element.append(dot, pill);
-          marker = new maplibregl.Marker({ element, anchor: "center" })
+          marker = new maplibregl.Marker({
+            element,
+            anchor: "center",
+            subpixelPositioning: true,
+          })
             .setLngLat(selectedCoord)
             .addTo(m);
         }
         marker.getElement().lastElementChild!.textContent =
           selected.train_number;
+        marker.setLngLat(selectedCoord);
         updateFollow(
           m,
           selectedCoord,
@@ -408,7 +413,6 @@ export default function MapView(props: Props) {
             height: m.getContainer().clientHeight,
           },
         );
-        marker.setLngLat(selectedCoord);
       } else if (marker) {
         marker.remove();
         marker = null;
