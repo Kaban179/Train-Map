@@ -1,0 +1,454 @@
+import { useEffect, useRef } from "react";
+import maplibregl, { type GeoJSONSource } from "maplibre-gl";
+import type {
+  Journey,
+  PublicPositionSnapshot,
+  RouteGeometry,
+  Stations,
+} from "./api";
+import { position } from "./motion";
+import {
+  updateFollow,
+  frozenPosition,
+  verifiedBinding,
+  bulkUpdateInterval,
+} from "./follow";
+import "maplibre-gl/dist/maplibre-gl.css";
+type Props = {
+  dark: boolean;
+  stations: Stations;
+  journeys: Journey[];
+  positions: PublicPositionSnapshot[];
+  geometries: Record<string, RouteGeometry>;
+  selected: string | null;
+  follow: boolean;
+  offline: boolean;
+  onFollowStop: () => void;
+  onTrain: (id: string) => void;
+  onStation: (id: string) => void;
+};
+function getFollowPadding(container: HTMLElement) {
+  const bounds = container.getBoundingClientRect();
+  const padding = { left: 0, right: 0, top: 0, bottom: 0 };
+  const rect = (selector: string) => {
+    const element = document.querySelector<HTMLElement>(selector);
+    if (!element || !element.getClientRects().length) return null;
+    return element.getBoundingClientRect();
+  };
+  if (bounds.width <= 600) {
+    const top = rect(".mobile-top"),
+      bottom = rect(".detail");
+    if (top) padding.top = Math.max(0, top.bottom - bounds.top + 12);
+    if (bottom) padding.bottom = Math.max(0, bounds.bottom - bottom.top + 12);
+  } else {
+    const panel = rect(".panel"),
+      detail = rect(".detail");
+    padding.left =
+      Math.max(0, (detail || panel)?.right || 0) - bounds.left + 12;
+  }
+  return padding;
+}
+export default function MapView(props: Props) {
+  const container = useRef<HTMLDivElement>(null),
+    map = useRef<maplibregl.Map | null>(null),
+    latest = useRef(props),
+    markerCount = useRef(0),
+    manualStop = useRef(false);
+  latest.current = props;
+  useEffect(() => {
+    const m = new maplibregl.Map({
+      container: container.current!,
+      style: "/styles/bright.json",
+      center: [36.98, 56.05],
+      zoom: 8.8,
+      maxZoom: 18,
+    });
+    map.current = m;
+    let benchmarking = false;
+    const startBenchmark = () => {
+      benchmarking = true;
+      window.dispatchEvent(
+        new CustomEvent("map-benchmark-ready", {
+          detail: {
+            ready:
+              m.loaded() &&
+              m.areTilesLoaded() &&
+              !!m.getSource("trains") &&
+              m.isSourceLoaded("trains"),
+            markerCount: markerCount.current,
+          },
+        }),
+      );
+      m.triggerRepaint();
+    };
+    const stopBenchmark = () => {
+      benchmarking = false;
+    };
+    if (import.meta.env.DEV) {
+      window.addEventListener("map-benchmark-start", startBenchmark);
+      window.addEventListener("map-benchmark-stop", stopBenchmark);
+      m.on("render", () => {
+        if (benchmarking) {
+          window.dispatchEvent(
+            new CustomEvent("map-benchmark-frame", {
+              detail: markerCount.current,
+            }),
+          );
+          m.triggerRepaint();
+        }
+      });
+    }
+    const stopOnInput = () => {
+      if (latest.current.follow) {
+        manualStop.current = true;
+        latest.current.onFollowStop();
+      }
+    };
+    const canvasContainer = m.getContainer();
+    canvasContainer.addEventListener("pointerdown", stopOnInput);
+    canvasContainer.addEventListener("wheel", stopOnInput, { passive: true });
+    m.addControl(
+      new maplibregl.NavigationControl({ showCompass: false }),
+      "bottom-right",
+    );
+    m.on("dragstart", (e) => {
+      if (e.originalEvent) {
+        manualStop.current = true;
+        latest.current.onFollowStop();
+      }
+    });
+    m.on("zoomstart", (e) => {
+      if (e.originalEvent) {
+        manualStop.current = true;
+        latest.current.onFollowStop();
+      }
+    });
+    m.on("rotatestart", (e) => {
+      if (e.originalEvent) {
+        manualStop.current = true;
+        latest.current.onFollowStop();
+      }
+    });
+    m.on("style.load", async () => {
+      const dark = latest.current.dark;
+      for (const id of dark
+        ? ["railway_transit", "railway_minor", "railway"]
+        : [
+            "tunnel-railway",
+            "railway-transit",
+            "railway-service",
+            "railway",
+            "bridge-railway",
+          ]) {
+        if (m.getLayer(id)) {
+          if (dark) m.setLayerZoomRange(id, 6, 24);
+          m.setPaintProperty(id, "line-color", dark ? "#e6b85b" : "#6b7280");
+          m.setPaintProperty(id, "line-width", [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            10,
+            1.5,
+            13,
+            2.5,
+            16,
+            4,
+            20,
+            8,
+          ]);
+        }
+      }
+      try {
+        const r = await fetch("/geometry/corridor.geojson");
+        if (r.ok) {
+          const data = await r.json();
+          if (!m.getSource("corridor")) {
+            m.addSource("corridor", { type: "geojson", data, tolerance: 0 });
+            m.addLayer({
+              id: "corridor",
+              type: "line",
+              source: "corridor",
+              layout: { "line-cap": "round", "line-join": "round" },
+              paint: {
+                "line-color": dark ? "#ffe08a" : "#4b5563",
+                "line-width": [
+                  "interpolate",
+                  ["linear"],
+                  ["zoom"],
+                  8,
+                  2,
+                  16,
+                  4,
+                ],
+              },
+            });
+          }
+        }
+      } catch {
+        /* map remains usable */
+      }
+      if (!m.getSource("stations")) {
+        m.addSource("stations", {
+          type: "geojson",
+          data: latest.current.stations as GeoJSON.FeatureCollection,
+        });
+        m.addLayer({
+          id: "stations",
+          type: "circle",
+          source: "stations",
+          paint: {
+            "circle-radius": 4,
+            "circle-color": "#d34b3f",
+            "circle-stroke-color": "#fff",
+            "circle-stroke-width": 1,
+          },
+        });
+        m.addLayer({
+          id: "station-labels",
+          type: "symbol",
+          source: "stations",
+          minzoom: 10,
+          layout: {
+            "text-field": ["get", "name"],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": 11,
+            "text-offset": [0, 1.1],
+            "text-anchor": "top",
+            "text-optional": true,
+          },
+          paint: {
+            "text-color": dark ? "#eee" : "#263943",
+            "text-halo-color": dark ? "#17242b" : "#fff",
+            "text-halo-width": 1,
+          },
+        });
+      }
+      if (!m.getSource("selected-route")) {
+        m.addSource("selected-route", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+        });
+        m.addLayer({
+          id: "selected-route",
+          type: "line",
+          source: "selected-route",
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: {
+            "line-color": "#2474e8",
+            "line-width": 4,
+            "line-opacity": 0.8,
+          },
+        });
+      }
+      if (!m.getSource("trains")) {
+        m.addSource("trains", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+        });
+        m.addLayer({
+          id: "train-halo",
+          type: "circle",
+          source: "trains",
+          filter: ["==", ["get", "selected"], true],
+          paint: {
+            "circle-radius": 16,
+            "circle-color": "#2b75ee",
+            "circle-opacity": 0.2,
+          },
+        });
+        m.addLayer({
+          id: "trains",
+          type: "circle",
+          source: "trains",
+          paint: {
+            "circle-radius": ["case", ["get", "selected"], 9, 5],
+            "circle-color": "#2474e8",
+            "circle-stroke-color": "white",
+            "circle-stroke-width": ["case", ["get", "selected"], 2, 0],
+          },
+        });
+      }
+    });
+    m.on("click", "trains", (e) => {
+      const id = e.features?.[0]?.properties?.id;
+      if (id) latest.current.onTrain(id);
+    });
+    m.on("click", "stations", (e) => {
+      const id = e.features?.[0]?.properties?.provider_code;
+      if (id) latest.current.onStation(id);
+    });
+    return () => {
+      canvasContainer.removeEventListener("pointerdown", stopOnInput);
+      canvasContainer.removeEventListener("wheel", stopOnInput);
+      window.removeEventListener("map-benchmark-start", startBenchmark);
+      window.removeEventListener("map-benchmark-stop", stopBenchmark);
+      map.current = null;
+      m.remove();
+    };
+  }, []);
+  useEffect(() => {
+    if (props.follow) manualStop.current = false;
+  }, [props.follow]);
+  useEffect(() => {
+    const source = map.current?.getSource("stations") as
+      GeoJSONSource | undefined;
+    source?.setData(props.stations as GeoJSON.FeatureCollection);
+  }, [props.stations]);
+  useEffect(() => {
+    const m = map.current;
+    if (m)
+      m.setStyle(props.dark ? "/styles/dark.json" : "/styles/bright.json", {
+        diff: false,
+      });
+  }, [props.dark]);
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    let frame = 0,
+      lastBulk = 0;
+    let previousRoute: GeoJSONSource | undefined;
+    let previousGeometry: RouteGeometry | undefined;
+    let previousPositions: PublicPositionSnapshot[] | undefined;
+    let previousJourneys: Journey[] | undefined;
+    let byId = new Map<string, PublicPositionSnapshot>();
+    let byJourney = new Map<string, Journey>();
+    const frozen = new Map<string, [number, number]>();
+    let marker: maplibregl.Marker | null = null;
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      const p = latest.current,
+        wall = Date.now();
+      if (p.positions !== previousPositions) {
+        byId = new Map(p.positions.map((x) => [x.journey_id, x]));
+        previousPositions = p.positions;
+      }
+      if (p.journeys !== previousJourneys) {
+        byJourney = new Map(p.journeys.map((x) => [x.id, x]));
+        previousJourneys = p.journeys;
+      }
+      const coordinate = (
+        j: Journey,
+        snap: PublicPositionSnapshot,
+      ): [number, number] | null => {
+        const g =
+          j.geometry_id && j.geometry_version
+            ? p.geometries[j.geometry_id + "@" + j.geometry_version]
+            : undefined;
+        const unavailable =
+          p.offline ||
+          snap.stale ||
+          wall - Date.parse(snap.calculated_at) > 120000;
+        const coord = frozenPosition(
+          frozen.get(j.id),
+          snap.coordinates,
+          unavailable,
+          unavailable ? null : position(j, snap, g, wall),
+        );
+        if (coord) frozen.set(j.id, coord);
+        else frozen.delete(j.id);
+        return coord;
+      };
+      const selected = p.selected ? byJourney.get(p.selected) : undefined;
+      const snap = selected ? byId.get(selected.id) : undefined;
+      const selectedCoord =
+        selected && snap ? coordinate(selected, snap) : null;
+      const unavailable =
+        !snap ||
+        p.offline ||
+        snap.stale ||
+        wall - Date.parse(snap.calculated_at) > 120000;
+      const selectedGeometry =
+        selected?.geometry_id && selected.geometry_version
+          ? p.geometries[selected.geometry_id + "@" + selected.geometry_version]
+          : undefined;
+      const route = m.getSource("selected-route") as GeoJSONSource | undefined;
+      if (
+        route &&
+        (route !== previousRoute || selectedGeometry !== previousGeometry)
+      ) {
+        route.setData(
+          selectedGeometry?.verified
+            ? {
+                type: "Feature",
+                properties: {},
+                geometry: {
+                  type: "LineString",
+                  coordinates: selectedGeometry.coordinates,
+                },
+              }
+            : { type: "FeatureCollection", features: [] },
+        );
+        previousRoute = route;
+        previousGeometry = selectedGeometry;
+      }
+      if (selectedCoord && selected) {
+        if (!marker) {
+          const element = document.createElement("div");
+          element.className = "selected-train-marker";
+          const dot = document.createElement("span");
+          dot.className = "selected-train-dot";
+          const pill = document.createElement("span");
+          pill.className = "train-pill";
+          element.append(dot, pill);
+          marker = new maplibregl.Marker({ element, anchor: "center" })
+            .setLngLat(selectedCoord)
+            .addTo(m);
+        }
+        marker.getElement().lastElementChild!.textContent =
+          selected.train_number;
+        updateFollow(
+          m,
+          selectedCoord,
+          p.follow,
+          manualStop.current,
+          unavailable || !verifiedBinding(selected, snap, selectedGeometry),
+          getFollowPadding(m.getContainer()),
+          {
+            width: m.getContainer().clientWidth,
+            height: m.getContainer().clientHeight,
+          },
+        );
+        marker.setLngLat(selectedCoord);
+      } else if (marker) {
+        marker.remove();
+        marker = null;
+      }
+      if (
+        now - lastBulk >=
+        bulkUpdateInterval(markerCount.current || p.journeys.length)
+      ) {
+        lastBulk = now;
+        const features: GeoJSON.Feature<GeoJSON.Point>[] = [];
+        for (const j of p.journeys) {
+          if (j.id === p.selected) continue;
+          const snapshot = byId.get(j.id);
+          if (!snapshot) continue;
+          const coord = coordinate(j, snapshot);
+          if (!coord) continue;
+          features.push({
+            type: "Feature",
+            properties: { id: j.id, selected: false },
+            geometry: { type: "Point", coordinates: coord },
+          });
+        }
+        const source = m.getSource("trains") as GeoJSONSource | undefined;
+        if (source) {
+          markerCount.current = features.length + (selectedCoord ? 1 : 0);
+          source.setData({ type: "FeatureCollection", features });
+        }
+      }
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      marker?.remove();
+    };
+  }, []);
+  return (
+    <div
+      className="map"
+      ref={container}
+      aria-label="Карта железнодорожного коридора"
+    />
+  );
+}

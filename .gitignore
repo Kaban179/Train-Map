@@ -12,3 +12,9 @@ research/rzd_probe/deps/
 research/rzd_probe/runs/
 research/rzd_probe/REPORT.md
 research/rzd_probe/
+tmp/
+frontend/node_modules/
+frontend/.pnpm-store/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/

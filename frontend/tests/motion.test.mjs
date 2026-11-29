@@ -1,0 +1,56 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { position } from "../src/motion.ts";
+const t = "2026-01-01T10:";
+const stop = (n, c, a, d) => ({
+  station_id: String(n),
+  sequence: n,
+  timezone: "UTC",
+  kind: "stop",
+  chainage_m: c,
+  arrival_utc: a,
+  departure_utc: d,
+});
+const j = {
+  id: "j",
+  geometry_id: "g",
+  geometry_version: "v",
+  stops: [
+    stop(0, 0, null, t + "00:00Z"),
+    stop(1, 500, t + "10:00Z", t + "15:00Z"),
+    stop(2, 1000, t + "25:00Z", null),
+  ],
+};
+const g = {
+  id: "g",
+  version: "v",
+  verified: true,
+  length_m: 1000,
+  coordinates: [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+  ],
+};
+const p = {
+  coordinates: [0, 0],
+  geometry_id: "g",
+  geometry_version: "v",
+  stale: false,
+};
+const at = (s) => Date.parse(t + s + ":00Z");
+test("movement follows verified geometry and holds during stops", () => {
+  assert.deepEqual(position(j, p, g, at("05")), [0.5, 0]);
+  assert.deepEqual(position(j, p, g, at("12")), [1, 0]);
+  assert.deepEqual(position(j, p, g, at("20")), [1.5, 0]);
+  assert.deepEqual(position(j, p, g, at("26")), [2, 0]);
+});
+test("unverified, mismatched, stale and absent positions cannot invent a location", () => {
+  assert.deepEqual(position(j, p, { ...g, verified: false }, at("05")), [0, 0]);
+  assert.deepEqual(
+    position(j, p, { ...g, version: "wrong" }, at("05")),
+    [0, 0],
+  );
+  assert.deepEqual(position(j, { ...p, stale: true }, g, at("05")), [0, 0]);
+  assert.equal(position(j, { ...p, coordinates: null }, g, at("05")), null);
+});

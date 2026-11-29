@@ -1,0 +1,98 @@
+{
+  "stage": 5,
+  "date": "2026-11-29",
+  "concept": "1A",
+  "implementation": [
+    "/root/stage5_frontend: gpt-6.1-terra medium",
+    "/root/stage5_serving: gpt-6.1-terra medium"
+  ],
+  "independent_review": "/root/stage5_independent_review: gpt-6.1-terra medium",
+  "security_audit": {
+    "agent": "/root/stage5_boundary_audit: gpt-6.2-astra high",
+    "scope": "Local public static serving only",
+    "verdict": "PASS",
+    "fixes": [
+      "Reject file and parent symlinks/junctions",
+      "Require strict filename, manifest membership and allowed extension together",
+      "Reject .db and .map even when present in manifest"
+    ],
+    "limitations": [
+      "Real symlink tests skipped because Windows denied creation; auditor tested link/junction rejection by substituting filesystem predicates",
+      "Only line endings normalized after audited code; semantic content unchanged"
+    ]
+  },
+  "checks": [
+    {
+      "command": "PYTHONPATH=src python -m pytest tests -q -p no:cacheprovider",
+      "result": "79 passed, 2 skipped, 1 dependency deprecation warning",
+      "environment": "Local Windows outside sandbox for TestClient socketpair"
+    },
+    {
+      "command": "tsc --noEmit && vite build",
+      "cwd": "frontend",
+      "result": "PASS; bundle size warning; dev fixture excluded"
+    },
+    {
+      "command": "python tools/generate_contracts.py --check",
+      "result": "PASS; no API contract changes"
+    },
+    {
+      "command": "HTTP smoke of built local app",
+      "result": "root, manifest JS, map style and stations200; .env/research/backup.db404; empty public store503 as expected"
+    },
+    {
+      "command": "node --test tests/*.test.mjs; node node_modules/typescript/bin/tsc --noEmit; node node_modules/vite/bin/vite.js build",
+      "cwd": "frontend",
+      "result": "7passed; TypeScript PASS; Vite build PASS, bundle size warning",
+      "reporter": "/root/stage5_frontend"
+    }
+  ],
+  "visual_checks": {
+    "desktop_1440x900": "Coordinator IAB: selected train, selected route and number, train/station cards and close, manual pan stopped follow, zoom controls, light/dark themes, number search, category filter500 and clearing filtered selection, favorite action verified. Not a phone FPS claim.",
+    "mobile_viewport_390x844": "Coordinator IAB: compact search and single112/142px drawer,55dvh expansion/collapse, train and map-click station selection, close, zoom stops follow, light/dark selected route/label, camera keeps train above drawer. Selected marker DOM bounds stable at x186,y207 with expanded drawer during follow, then recenters when collapsed. Synthetic test scene only.",
+    "browser": "IAB succeeded. Screenshots and DOM inspected in chat; some basemap tiles loaded incompletely during camera/theme changes, no browser console errors. Chrome extension not used.",
+    "physical_phone": "Galaxy A56: user confirmed gestures, improved mobile layout and latest selected follow smoothness; reported52FPS, noted noncritical stepping of1000neighboringmarkers. NumericFPS criterion explicitly withdrawn by user; no further FPS retest requested.",
+    "benchmark_method": "DEV fixture; require 1000 actual loaded source points and loaded tiles; reject count change; MapLibre render events for30s, mean/min one-second FPS, marker_count, device/viewport/foreground export",
+    "required_result": "Qualitative phone gestures and functional map scenarios; mandatory numericFPS removed by user",
+    "phone_before_fix": {
+      "reported_by": "User, screenshots",
+      "viewport": "384x692",
+      "duration_seconds": 30,
+      "frames": 1781,
+      "mean_fps": 59.4,
+      "minimum_one_second_fps": 58,
+      "tiles_loaded_at_start": false,
+      "foreground": true,
+      "verdict": "Not final performance acceptance; tile readiness false",
+      "screenshots_local_ignored": [
+        "data/stage5/phone/before-selected.png",
+        "data/stage5/phone/before-benchmark.png"
+      ]
+    },
+    "mobile_correction": "Compact top search; one bottom drawer replaces list with selection; collapsed list112px, selected142px, expanded55dvh; details and benchmark diagnostics collapsible",
+    "follow_correction": {
+      "cause": "Repeated easeTo100ms every30ms plus asynchronous source update and separate DOM label",
+      "approach": "One DOM marker for selected circle and label, sameframe camera, slower bulk updates, verified geometry guard, explicit manual interruption",
+      "status": "A56 selected follow accepted by user; adaptive bulk33ms for<=100 actual markers,125ms for large scenes. Seven tests, TypeScript and production build PASS.",
+      "zoom": {
+        "normal_max": 18,
+        "following_max": 16
+      },
+      "panels": "Camera offset accounts for visible area without persistent map padding"
+    },
+    "numeric_fps_requirement": {
+      "state": "REMOVED_BY_USER",
+      "date": "2026-11-29",
+      "reason": "User explicitly requested no more FPS testing and accepted qualitative behavior",
+      "reported_fps": 52,
+      "minimum_fps": null
+    }
+  },
+  "upstream_calls": 0,
+  "real_geometry_bindings": "No new approved real Journey bindings; null positions retain explicit reasons",
+  "acceptance": "AWAITING_FINAL_INDEPENDENT_REVIEW under amended stage5 criteria",
+  "pushed": false,
+  "resume": [
+    "Independent Terra review of final manifest; commit/push main if PASS"
+  ]
+}

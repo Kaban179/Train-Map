@@ -135,6 +135,8 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
         s = read()
         coverage = [dict(corridor_id=c, state='partial' if s['coverage'] == 'complete' else s['coverage'], explanation='Coverage is limited to the loaded snapshot', exclusions=['Transit without station stops is not guaranteed'], categories=sorted({j.category for j in s['journeys'] if j.corridor_id == c}), service_date=d, checked_at=s['received_at']) for c, d in sorted({(j.corridor_id, j.service_date) for j in s['journeys']})]
         return dict(sources=[dict(source='yandex', state='stale' if stale(s) else 'ok', last_success_at=s['received_at'], last_event_at=s.get('last_event_at'), failure_reason=s.get('failure_reason'))], coverage=coverage)
+    from .public_web import install_web
+    install_web(app)
     return app
 
 

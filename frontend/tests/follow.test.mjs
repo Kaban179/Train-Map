@@ -1,0 +1,44 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  updateFollow,
+  frozenPosition,
+  verifiedBinding,
+  bulkUpdateInterval,
+} from "../src/follow.ts";
+test("camera uses unobscured frame and never follows manual or unavailable positions", () => {
+  const calls = [];
+  const map = {
+    getZoom: () => 18,
+    project: () => ({ x: 720, y: 450 }),
+    unproject: ([x, y]) => ({ lng: x, lat: y }),
+    jumpTo: (o) => calls.push(o),
+  };
+  const pad = { left: 765, right: 0, top: 0, bottom: 0 },
+    size = { width: 1440, height: 900 };
+  assert.equal(updateFollow(map, [1, 2], true, false, false, pad, size), true);
+  assert.deepEqual(calls[0], { center: [337.5, 450], zoom: 16 });
+  assert.equal(updateFollow(map, [1, 2], true, true, false, pad, size), false);
+  assert.equal(updateFollow(map, [1, 2], true, false, true, pad, size), false);
+  assert.equal(calls.length, 1);
+});
+test("only matching verified geometry enables follow", () => {
+  const j = { geometry_id: "g", geometry_version: "v" },
+    g = { id: "g", version: "v", verified: true };
+  assert.equal(verifiedBinding(j, j, g), true);
+  assert.equal(verifiedBinding(j, j, { ...g, verified: false }), false);
+  assert.equal(
+    verifiedBinding(j, { ...j, geometry_version: "other" }, g),
+    false,
+  );
+  assert.equal(verifiedBinding(j, j, undefined), false);
+});
+test("missing positions never return stale previous coordinates", () => {
+  assert.deepEqual(frozenPosition([1, 2], [3, 4], true, null), [1, 2]);
+  assert.equal(frozenPosition([1, 2], null, true, null), null);
+});
+
+test("ordinary scenes update more often than the 1000-train stress scene", () => {
+  assert.ok(bulkUpdateInterval(100) < bulkUpdateInterval(1000));
+  assert.equal(bulkUpdateInterval(1000), 125);
+});

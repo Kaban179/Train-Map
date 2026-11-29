@@ -1,0 +1,116 @@
+{
+  "stage": 5,
+  "excluded": [
+    "docs/verification.md"
+  ],
+  "files": [
+    {
+      "path": ".gitignore",
+      "sha256": "88e81669eaca6d3b9815f56dabdb9a15dbb57ef148d1811fabe5a4c56e21dd06"
+    },
+    {
+      "path": "AGENTS.md",
+      "sha256": "19211c52d2a90b15df72fcb738a7db4a6b20ae935a023c0b1bcc080535c22744"
+    },
+    {
+      "path": "README.md",
+      "sha256": "7ad977d61fb6f07d1f376d8d85f27754ae6152175f32b0951d1058166489d0d7"
+    },
+    {
+      "path": "docs/PROJECT_PLAN.md",
+      "sha256": "66321471d2bdaeea16319d5d53e41ba5b2406327fe82173a049b045d8a91b6e0"
+    },
+    {
+      "path": "docs/architecture.md",
+      "sha256": "6a34f47d571c51988b32197c66b30115aa848a244b17b2e90bb1d36ddcc538fe"
+    },
+    {
+      "path": "docs/deployment.md",
+      "sha256": "0836a1e3d6d4f2f02d3311495d9317bf3fdffa1dde778fbef7b1de380cb22ac4"
+    },
+    {
+      "path": "docs/design/train-marker-1a.png",
+      "sha256": "6818cbe0d78b12f2b3dbeed0befb25fc4fdfb594c51d22c030ad1777fbb21287"
+    },
+    {
+      "path": "frontend/index.html",
+      "sha256": "1a42c3fc1a95369fe072ebe263e83e9dc7244488c2df8a909c97725f00ce9649"
+    },
+    {
+      "path": "frontend/package.json",
+      "sha256": "1751e95d62d8ecb8f5e24be13ec01df930d1f444b1bc3e3a303ed17060b89892"
+    },
+    {
+      "path": "frontend/pnpm-lock.yaml",
+      "sha256": "da101c78bb4cd0eb91e487be85ab1e954671cba46f5de3bb9bb320bb52f1d81e"
+    },
+    {
+      "path": "frontend/pnpm-workspace.yaml",
+      "sha256": "ac02d96368617c760f093cfe61fdec64b6244007ab3553e0d6621f706f54a353"
+    },
+    {
+      "path": "frontend/src/MapView.tsx",
+      "sha256": "bb2124054efd87efcb912ea07e5910a552cb87c87efb5361a4f95247339a01b3"
+    },
+    {
+      "path": "frontend/src/api.ts",
+      "sha256": "ccba213db4e8aee0db562797b64e11eb19713ff7a87dc771c87b6f0261dc2de5"
+    },
+    {
+      "path": "frontend/src/fixture.ts",
+      "sha256": "604b8041da468f8552141c0c4b1c2ac9995f56b0dc8193db76f71268d3932927"
+    },
+    {
+      "path": "frontend/src/follow.ts",
+      "sha256": "f60105481e60676a1ef3aecc79ebf6097ee193f5c3d2c4184f11ed59f2430939"
+    },
+    {
+      "path": "frontend/src/main.tsx",
+      "sha256": "1d4bfdb0b2a1c14350799a65428d027f167caa2f29e6eccb3cc61fd9cab0cb6e"
+    },
+    {
+      "path": "frontend/src/motion.ts",
+      "sha256": "22a29ad6b10d807f4195f53ca5aa8963bc3d4c4c4c738563f227b1f7e787cba4"
+    },
+    {
+      "path": "frontend/src/style.css",
+      "sha256": "d93877f91e3ebea357f1b0bfe8724602112ba5124b382919ad94e0817c62eb7b"
+    },
+    {
+      "path": "frontend/tests/fixture.test.mjs",
+      "sha256": "8da886ddb0e51429820bcfcfac46f2e0f7a92be9c3f1c4b2dd432cf7165ca2e7"
+    },
+    {
+      "path": "frontend/tests/follow.test.mjs",
+      "sha256": "4fa6db110f7bfc4ca1125d1f3a29a5d9b9c2c4ea179ea1c7ceaa5736b201da4d"
+    },
+    {
+      "path": "frontend/tests/motion.test.mjs",
+      "sha256": "b848e83f53928a34d99c89de984946c5ccfd5f4604dcf578e93d0a22707a2e77"
+    },
+    {
+      "path": "frontend/tsconfig.json",
+      "sha256": "e1f4c802f4fd747533a8828844306c8de0e4c358d9ba6f4d670d0f021c59a043"
+    },
+    {
+      "path": "frontend/vite.config.ts",
+      "sha256": "00df4c738131b3debc8fae38db6baa5eb37bcb766fc16c198adb268a8b60c9ad"
+    },
+    {
+      "path": "research/stage5/checks.json",
+      "sha256": "d4214c78b3e5c5d71f14c806b9a8cdc5ae74c6baeb6b8146e4f30b311b7101b3"
+    },
+    {
+      "path": "src/rail_tracker/public_api.py",
+      "sha256": "8adc009c2fab794469c94ed5b4b9738d1a9634ed372b7cd7723f257b104f1cc6"
+    },
+    {
+      "path": "src/rail_tracker/public_web.py",
+      "sha256": "99440a1b949586e5187475b7c34b1c5ae3b54d7b6009ef630ba125d831f9b512"
+    },
+    {
+      "path": "tests/test_public_web.py",
+      "sha256": "accb41ec066df42f3d129f222a0dae6dc1eaad74191f9630f118e3d756751877"
+    }
+  ]
+}
