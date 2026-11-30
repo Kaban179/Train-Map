@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from rail_tracker.public_store import PublicStore
 
 
@@ -27,14 +27,23 @@ def test_failure_is_scoped_and_visible_without_snapshot(tmp_path):
     store.scoped('a', day).record_failure(now)
     store.scoped('missing', day).record_failure(now)
     store.scoped('b', day).publish([journey('b')], now)
+    old_day = (now - timedelta(days=1)).date().isoformat()
+    old_journey = dict(journey('a'), id='a-old', service_date=old_day)
+    store.scoped('a', old_day).publish([old_journey], now - timedelta(hours=25))
     async def check():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app(store)), base_url='http://test') as client:
             status = (await client.get('/api/v1/public/status')).json()
             assert status['sources'][0]['state'] == 'stale'
+            assert status['sources'][0]['failure_reason'] == 'source_unavailable'
             assert any(x['corridor_id'] == 'missing' and x['state'] == 'unavailable' for x in status['coverage'])
-            for corridor, expected in [('a', True), ('b', False)]:
-                data = (await client.get('/api/v1/public/positions', params={'corridor_id': corridor})).json()
-                assert data['positions'][0]['stale'] is expected
+            assert {(x['corridor_id'], x['service_date']) for x in status['coverage']} >= {('a', day), ('a', old_day), ('b', day)}
+            a = (await client.get('/api/v1/public/positions', params={'corridor_id': 'a'})).json()
+            positions = {x['journey_id']: x for x in a['positions']}
+            assert positions['a']['stale'] is False
+            assert positions['a-old']['stale'] is True and positions['a-old']['missing_reason'] == 'stale'
+            b = (await client.get('/api/v1/public/positions', params={'corridor_id': 'b'})).json()
+            assert [x['journey_id'] for x in b['positions']] == ['b']
+            assert b['positions'][0]['stale'] is False
     asyncio.run(check())
 
 

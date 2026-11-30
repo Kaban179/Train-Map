@@ -132,7 +132,7 @@ def run_once(state_path, client, store, corridors, catalog_factory, *, now=None,
                 results.append({'corridor': corridor_id, 'day': day_str, 'status': 'published', 'stage': stage, 'revision': revision})
             except Exception as exc:
                 reason = 'quota' if isinstance(exc, QuotaError) else ('rate_limited' if isinstance(exc, ProbeError) and exc.status_code == 429 else 'network' if isinstance(exc, ProbeError) and 'source request failed' in str(exc) else 'invalid_data')
-                retry = retry_time(client, now) if reason in ('quota', 'rate_limited') else (now + timedelta(hours=1)).isoformat()
+                retry = retry_time(client, now) if reason in ('quota', 'rate_limited') else (now + (timedelta(minutes=5) if reason == 'network' else timedelta(hours=1))).isoformat()
                 db.execute('INSERT OR REPLACE INTO slice_progress VALUES (?, ?, ?, ?, ?)', (corridor_id, day_str, stage, reason, retry))
                 if stage == 'stations':
                     db.execute('INSERT OR REPLACE INTO slices VALUES (?, ?, ?, 0)', (corridor_id, day_str, now.isoformat()))

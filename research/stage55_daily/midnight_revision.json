@@ -1,0 +1,15 @@
+{
+  "base": "3df203e9685b4904223a02ef2a3e2d97e65160d4",
+  "files": {
+    "docs/CONTRACTS.md": "33071a366cbc02125235beb61f1635e516d4be358d44f1ec88d12b763acbe375",
+    "docs/deployment.md": "d7f449ca68939e6f3d2a79cdaee2166666ec1558975f49376440fd4cd5de6b2e",
+    "frontend/src/main.tsx": "6d2a88bb4a41b77ade85dae04c3e274e1b069a891d6cc83ea75b41441f2873f5",
+    "src/rail_tracker/public_api.py": "27c453f5c3c32fc6e15298c9077baa02904362093876a419e7a2b4c6124b2fed",
+    "src/rail_tracker/public_scheduler.py": "97e3b04f75c39871b87af9a956c56f154d79db4867e4b2bf9b8051a997923d2d",
+    "tests/test_public_api.py": "6b39df9188c63416d6d5324d728011b513cdca7af79f37c852caf28f41a64652",
+    "tests/test_public_scheduler.py": "a96f60c46e39baa7ef2abe7f423a2d120fabab59452a3c3c9e3d292b68615396",
+    "tests/test_public_scopes.py": "35eae023e86e4051f13152b76ef621a56108f73e1448a5f832f08fe8016530da"
+  },
+  "sha256": "414944d40911bad5a4df4956543bc38d8120c7fab8de4680ceae07ecb67df68e",
+  "algorithm": "sorted path SPACE sha256(bytes) LF; verification journal and checks evidence excluded"
+}

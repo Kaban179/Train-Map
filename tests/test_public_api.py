@@ -12,7 +12,7 @@ from rail_tracker.positioning import distance
 from rail_tracker.public_normalize import normalize_thread
 from rail_tracker.public_collector import ProductionLedger, collect
 from rail_tracker.quota import QuotaLedger
-from rail_tracker.schedule_probe import ProbeClient
+from rail_tracker.schedule_probe import ProbeClient, ProbeError
 
 
 def test_public_api_snapshot_and_cursor(tmp_path):
@@ -226,4 +226,46 @@ def test_configured_corridors_hide_disabled_snapshot_data(tmp_path):
             assert (await client.get('/api/v1/public/journeys/b')).status_code == 404
             coverage = (await client.get('/api/v1/public/status')).json()['coverage']
             assert {x['corridor_id'] for x in coverage} == {'a'}
+    asyncio.run(run())
+
+
+def test_failed_refresh_keeps_fresh_overnight_positions_and_warning(tmp_path):
+    now = datetime.now(timezone.utc)
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    day = (midnight - timedelta(days=1)).date().isoformat()
+    receipt = now - timedelta(minutes=30)
+    coords = [(37.0, 55.0), (37.001, 55.0)]
+    length = distance(*coords)
+    stops = [dict(station_id='a', sequence=0, timezone='UTC', kind='stop', chainage_m=0, arrival_utc=(midnight-timedelta(minutes=20)).isoformat(), departure_utc=(midnight-timedelta(minutes=10)).isoformat()), dict(station_id='b', sequence=1, timezone='UTC', kind='stop', chainage_m=length, arrival_utc=(midnight+timedelta(minutes=10)).isoformat(), departure_utc=(midnight+timedelta(minutes=20)).isoformat())]
+    base = dict(corridor_id='c', service_date=day, origin_timezone='UTC', train_number='1', category='train', schedule_revision='r', geometry_id='g', geometry_version='v', stops=stops)
+    ids = ['fresh', 'old', 'future', 'cancelled', 'unbound']
+    journeys = [dict(base, id=i, **({'geometry_id': None, 'geometry_version': None, 'stops': [dict(stop, chainage_m=None) for stop in stops]} if i == 'unbound' else {})) for i in ids]
+    geometry = dict(id='g', version='v', coordinates=coords, length_m=length, provenance='osm', license='ODbL', imported_at=receipt, checksum=coordinates_checksum(coords), verified=True)
+    proof = {'evidence': 'synthetic test', 'stops': [{'station_id': 'a', 'sequence': 0, 'chainage_m': 0}, {'station_id': 'b', 'sequence': 1, 'chainage_m': length}]}
+    bound = [i for i in ids if i != 'unbound']
+    catalog = GeometryCatalog([geometry], {i: ('g', 'v') for i in bound}, {('g', 'v'): topology(coords)}, {i: proof for i in bound})
+    store = PublicStore(tmp_path / 'public.db')
+    scoped = store.scoped('c', day)
+    revision = scoped.publish(journeys, receipt, cancelled=['cancelled'], journey_receipts={'old': now - timedelta(hours=24, seconds=5), 'future': now + timedelta(hours=1)})
+    ledger = QuotaLedger(tmp_path / 'quota.db')
+    ledger.initialize(now - timedelta(hours=1), now + timedelta(hours=1), 0)
+    def failure(request):
+        raise httpx.ConnectError('offline', request=request)
+    source = ProbeClient('test', ProductionLedger(ledger), transport=httpx.MockTransport(failure))
+    with pytest.raises(ProbeError):
+        collect(source, scoped, [{'station': 'a', 'date': day, 'category': 'train', 'event': 'departure'}], corridor_id='c', timezone_name='UTC', now=now)
+    assert scoped.read()['revision'] == revision and scoped.read()['received_at'] == receipt
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app(store, catalog)), base_url='http://test') as client:
+            response = await client.get('/api/v1/public/positions', params={'corridor_id': 'c', 'at': midnight.isoformat()})
+            assert response.status_code == 200
+            positions = {x['journey_id']: x for x in response.json()['positions']}
+            assert positions['fresh']['coordinates'] is not None and positions['fresh']['method'] == 'schedule_estimate'
+            assert datetime.fromisoformat(positions['fresh']['source_received_at'].replace('Z', '+00:00')) == receipt
+            assert positions['old']['missing_reason'] == 'stale' and positions['future']['missing_reason'] == 'stale'
+            assert positions['cancelled']['missing_reason'] == 'cancelled'
+            assert positions['unbound']['missing_reason'] == 'insufficient_geometry'
+            status = (await client.get('/api/v1/public/status')).json()['sources'][0]
+            assert status['failure_reason'] == 'source_unavailable' and status['state'] == 'stale'
+            assert datetime.fromisoformat(status['last_success_at'].replace('Z', '+00:00')) == receipt
     asyncio.run(run())

@@ -121,9 +121,12 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
     def error(status, code, message):
         return JSONResponse(status_code=status, content={'code': code, 'message': message, 'request_id': uuid4().hex})
 
+    def receipt_stale(received_at):
+        age = datetime.now(timezone.utc) - received_at
+        return age < timedelta(0) or age >= timedelta(hours=24)
+
     def stale(s):
-        age = datetime.now(timezone.utc) - s['received_at']
-        return bool(s.get('failure_reason')) or age < timedelta(0) or age >= timedelta(hours=24)
+        return bool(s.get('failure_reason')) or receipt_stale(s['received_at'])
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request, exc):
@@ -200,7 +203,7 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
         at = (at or datetime.now(timezone.utc)).astimezone(timezone.utc)
         items = sorted((j for j in s['journeys'] if j.corridor_id == corridor_id), key=lambda j: j.id)
         items, cursor = page(items, s, 'positions', corridor_id, limit, cursor, at.isoformat())
-        return dict(generated_at=at, positions=[estimate_schedule(j, catalog.for_journey(j), at, s.get('journey_received_at', {}).get(j.id, s['received_at']), cancelled=j.id in s.get('cancelled', []), stale=stale({**s, 'failure_reason': s.get('legacy_failure', s.get('failure_reason') if 'scopes' not in s else None) or (j.id in s.get('journey_failed', set())), 'received_at': s.get('journey_received_at', {}).get(j.id, s['received_at'])})) for j in items], next_cursor=cursor)
+        return dict(generated_at=at, positions=[estimate_schedule(j, catalog.for_journey(j), at, s.get('journey_received_at', {}).get(j.id, s['received_at']), cancelled=j.id in s.get('cancelled', []), stale=receipt_stale(s.get('journey_received_at', {}).get(j.id, s['received_at']))) for j in items], next_cursor=cursor)
 
     @app.get('/api/v1/public/geometries/{geometry_id}', response_model=RouteGeometry)
     def geometry(geometry_id: str, version: str = Query(..., min_length=1, max_length=256)):

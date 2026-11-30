@@ -496,7 +496,9 @@ function App() {
           new URLSearchParams(location.search).get("fixture") === "1"
             ? "Синтетические данные · тест"
             : "Расписание Яндекса · расчётная позиция"}
-          {data?.status.sources.some((s) => s.state === "stale")
+          {data?.status.sources.some((s) => s.failure_reason)
+            ? " · не удалось обновить расписание"
+            : data?.status.sources.some((s) => s.state === "stale")
             ? " · данные устарели"
             : ""}
         </div>

@@ -210,3 +210,24 @@ def test_rate_limit_deadline_recomputed_after_policy_change(tmp_path, monkeypatc
         assert db.execute('SELECT next_attempt FROM slice_progress').fetchone()[0] == deadline.isoformat()
     run_once(state, client, store, [corridor], lambda c: None, now=deadline)
     assert calls == ['2026-12-31']
+
+
+def test_network_retry_is_five_minutes_other_errors_unchanged(tmp_path, monkeypatch):
+    from rail_tracker.schedule_probe import ProbeError
+    now = datetime(2026, 12, 1, 9, tzinfo=timezone.utc)
+    corridor = dict(load_corridors()[0], thread_limit=0, preload_hour=23)
+    for name, error, expected in [('network', ProbeError('source request failed; manual review required'), 300), ('auth', ProbeError('source refused request; manual review required', status_code=403), 3600), ('invalid', ProbeError('invalid data'), 3600)]:
+        case = tmp_path / name
+        case.mkdir()
+        calls = []
+        def fail(*args, **kwargs):
+            calls.append(1)
+            raise error
+        monkeypatch.setattr('rail_tracker.public_scheduler.collect', fail)
+        store = PublicStore(case / 'public.sqlite')
+        result = run_once(case / 'state', None, store, [corridor], lambda c: None, now=now)
+        assert (datetime.fromisoformat(result[0]['next_attempt']) - now).total_seconds() == expected
+        run_once(case / 'state', None, store, [corridor], lambda c: None, now=now + timedelta(seconds=expected - 1))
+        assert len(calls) == 1
+        run_once(case / 'state', None, store, [corridor], lambda c: None, now=now + timedelta(seconds=expected))
+        assert len(calls) == 2
