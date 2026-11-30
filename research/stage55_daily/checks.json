@@ -101,5 +101,193 @@
     "helper_sha256": "ecc60020a89bbb388f5e61e9a53267a29eaa8f0da477e9d3421bba0282bed0cb",
     "restart_after_seconds": 530,
     "network_calls_second_tick": 0
+  },
+  "runtime_configuration_2026_11_30": {
+    "requirements": [
+      "User authorized local run and removal of local numeric cap until provider limit",
+      "Configurable request budget; default 400",
+      "Daily station refresh at local midnight, including preloaded day"
+    ],
+    "revision_manifest": "runtime_revision.json",
+    "revision_sha256": "5863dab27801acb895ab191a3ba6e13e4d88d5f2e988fd8600a8efefc36e3526",
+    "implementation": {
+      "agent": "/root/provider_limit_mode",
+      "model": "gpt-6.1-terra",
+      "reasoning": "medium"
+    },
+    "independent_review": {
+      "agent": "/root/quota_mode_review",
+      "model": "gpt-6.1-terra",
+      "reasoning": "medium",
+      "verdict": "PASS",
+      "previous_full_suite": "160 passed, 2 skipped, 1 dependency warning",
+      "final_affected_suite": "43 passed",
+      "hashes_verified": "12/12 files and manifest digest"
+    },
+    "critical_audit": {
+      "agent": "/root/quota_mode_audit",
+      "model": "gpt-6.2-astra",
+      "reasoning": "high",
+      "verdict": "PASS",
+      "closed_finding": "Preload selection invalidation when available dated thread set changes; added v3 cache key and mock regression",
+      "evidence": "All 12 file hashes independently matched; source and test-scenario audit; no live calls by auditor"
+    },
+    "before": {
+      "used": 400,
+      "journeys": 124,
+      "with_coordinates": 0,
+      "missing_reasons": {
+        "stale": 124
+      }
+    },
+    "live": {
+      "started_at": "2026-11-30T20:35:30.475332+00:00",
+      "pid": 12264,
+      "mode": "--provider-limits-only --refresh-now --loop",
+      "api_pid": 18364,
+      "daily_start": "00:00 Europe/Moscow",
+      "initial_observation": "First 6 live attempts accepted by local ledger; used406, no provider backoff",
+      "status": "completed_first_refresh_loop_active",
+      "observer": "/root",
+      "positions": {
+        "total": 231,
+        "with_coordinates": 3,
+        "missing_reasons": {
+          "insufficient_geometry": 115,
+          "stale": 103,
+          "outside_coverage": 10
+        }
+      },
+      "observed_at": "2026-11-30T20:40:46.499451+00:00",
+      "map_http": 200,
+      "position_examples": [
+        {
+          "journey_id": "1d88ab994607aeb30163b9d7c789d732c04b3fc4663080a5570e0e589dbcb9d3",
+          "coordinates": [
+            37.20873382621029,
+            55.96968090555867
+          ],
+          "source_received_at": "2026-11-30T20:34:51.249416Z",
+          "method": "schedule_estimate"
+        },
+        {
+          "journey_id": "22ecb6fd8658068419f827044d6d177ccc208eb72a1184121457319d52540646",
+          "coordinates": [
+            37.070518109011076,
+            56.069330755413546
+          ],
+          "source_received_at": "2026-11-30T20:34:51.249416Z",
+          "method": "schedule_estimate"
+        },
+        {
+          "journey_id": "afc017be0335d21d0d8878b165e2336dd8549d671d0dc470560275e17621282f",
+          "coordinates": [
+            37.39979864372188,
+            55.916282021495384
+          ],
+          "source_received_at": "2026-11-30T20:34:51.249416Z",
+          "method": "schedule_estimate"
+        }
+      ],
+      "api_status": {
+        "sources": [
+          {
+            "source": "yandex",
+            "state": "ok",
+            "last_success_at": "2026-11-30T08:41:33.609431Z",
+            "last_event_at": null,
+            "failure_reason": null
+          }
+        ],
+        "coverage": [
+          {
+            "corridor_id": "moscow-klin",
+            "state": "partial",
+            "explanation": "Coverage is limited to the loaded snapshot",
+            "exclusions": [
+              "Transit without station stops is not guaranteed"
+            ],
+            "categories": [
+              "suburban",
+              "train"
+            ],
+            "service_date": "2026-11-29",
+            "checked_at": "2026-11-29T14:57:48.566828Z"
+          },
+          {
+            "corridor_id": "moscow-klin",
+            "state": "partial",
+            "explanation": "Coverage is limited to the loaded snapshot",
+            "exclusions": [
+              "Transit without station stops is not guaranteed"
+            ],
+            "categories": [
+              "suburban",
+              "train"
+            ],
+            "service_date": "2026-11-30",
+            "checked_at": "2026-11-30T08:41:33.609431Z"
+          },
+          {
+            "corridor_id": "moscow-klin",
+            "state": "partial",
+            "explanation": "Coverage is limited to the loaded snapshot",
+            "exclusions": [
+              "Transit without station stops is not guaranteed"
+            ],
+            "categories": [
+              "suburban",
+              "train"
+            ],
+            "service_date": "2026-12-01",
+            "checked_at": "2026-11-30T08:41:33.609431Z"
+          }
+        ]
+      },
+      "scheduler_status": {
+        "quota": {
+          "used": 663,
+          "remaining": null,
+          "blocked": false,
+          "next_available_at": null
+        },
+        "slices": [
+          {
+            "corridor": "moscow-klin",
+            "day": "2026-11-30",
+            "attempted": "2026-11-30T20:34:51.249416+00:00",
+            "succeeded": true
+          },
+          {
+            "corridor": "moscow-klin",
+            "day": "2026-12-01",
+            "attempted": "2026-11-30T20:34:51.249416+00:00",
+            "succeeded": true
+          }
+        ],
+        "progress": [
+          {
+            "corridor": "moscow-klin",
+            "day": "2026-11-30",
+            "stage": "complete",
+            "reason": null,
+            "next_attempt": null
+          },
+          {
+            "corridor": "moscow-klin",
+            "day": "2026-12-01",
+            "stage": "complete",
+            "reason": null,
+            "next_attempt": null
+          }
+        ]
+      },
+      "attempts_this_refresh": 263
+    },
+    "limitations": [
+      "Local Windows, not VPS or 24/7",
+      "Midnight scheduling tested with model time, not live overnight observation",
+      "Coverage remains partial; calculated schedule positions are not GPS"
+    ]
   }
 }

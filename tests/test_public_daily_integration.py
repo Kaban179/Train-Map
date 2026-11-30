@@ -25,7 +25,7 @@ def setup(tmp_path, used=0):
     return now, ledger, store, client, corridor, calls
 
 
-def test_preloaded_day_is_not_repeated_at_midnight(tmp_path):
+def test_preloaded_day_is_refreshed_at_midnight(tmp_path):
     now, ledger, store, client, corridor, calls = setup(tmp_path)
     today = now.replace(hour=12, minute=0, second=0, microsecond=0)
     result = run_once(tmp_path / 'state', client, store, [corridor], lambda c: None, now=today)
@@ -33,8 +33,11 @@ def test_preloaded_day_is_not_repeated_at_midnight(tmp_path):
     assert all(r['status'] == 'published' for r in result)
     count = len(calls)
     result = run_once(tmp_path / 'state', client, store, [corridor], lambda c: None, now=today.replace(hour=0) + timedelta(days=1))
-    assert all(r['day'] != (today.date() + timedelta(days=1)).isoformat() for r in result)
-    assert len(calls) >= count
+    assert any(r['day'] == (today.date() + timedelta(days=1)).isoformat() and r['stage'] == 'stations' for r in result)
+    assert len(calls) > count
+    count = len(calls)
+    run_once(tmp_path / 'state', client, store, [corridor], lambda c: None, now=today.replace(hour=0) + timedelta(days=1, minutes=5))
+    assert len(calls) == count
 
 
 def test_two_corridors_share_cache_without_erasing_scopes(tmp_path):
@@ -200,3 +203,63 @@ def test_cli_status_reports_durable_safe_progress(tmp_path):
     assert status['progress'][0]['reason'] == 'quota'
     assert status['progress'][0]['next_attempt']
     assert 'test' not in result.stdout
+
+
+def test_429_at_cap_recomputes_wait_without_bypassing_provider(tmp_path, monkeypatch):
+    import sqlite3
+    now, ledger, store, client, corridor, calls = setup(tmp_path, used=399)
+    corridor['preload_hour'] = 23
+    client.transport = httpx.MockTransport(lambda request: calls.append('429') or httpx.Response(429, headers={'Retry-After': '600'}))
+    def fetch(client, scoped, groups, **kwargs):
+        client.request('schedule', {})
+        return 'revision'
+    monkeypatch.setattr('rail_tracker.public_scheduler.collect', fetch)
+    state = tmp_path / 'state'
+    result = run_once(state, client, store, [corridor], lambda c: None, now=now)
+    assert result[0]['reason'] == 'rate_limited'
+    with sqlite3.connect(state) as db:
+        old_deadline = datetime.fromisoformat(db.execute('SELECT next_attempt FROM slice_progress').fetchone()[0])
+    client.ledger = ProductionLedger(ledger, request_limit=600)
+    deadline = datetime.fromisoformat(client.ledger.snapshot()['next_available_at'])
+    assert deadline < old_deadline
+    before = len(calls)
+    run_once(state, client, store, [corridor], lambda c: None, now=now + timedelta(seconds=1), clear_quota_wait=True)
+    assert len(calls) == before
+    with sqlite3.connect(state) as db:
+        assert abs((datetime.fromisoformat(db.execute('SELECT next_attempt FROM slice_progress').fetchone()[0]) - deadline).total_seconds()) < 2
+
+
+def test_midnight_reselects_changed_or_new_threads(tmp_path):
+    for first_uid in ('A', None):
+        case = tmp_path / (first_uid or 'empty')
+        case.mkdir()
+        now, ledger, store, client, corridor, calls = setup(case)
+        start = now.replace(hour=12, minute=0, second=0, microsecond=0)
+        phase = [first_uid]
+        requested = []
+        def handler(request):
+            params = request.url.params
+            if 'schedule' in request.url.path:
+                day = params['date']
+                rows = [] if phase[0] is None else [{'departure': day + ' 12:00:00', 'thread': {'uid': phase[0], 'number': phase[0], 'transport_type': 'suburban'}}]
+                return httpx.Response(200, json={'pagination': {'total': len(rows), 'offset': 0, 'limit': 100}, 'schedule': rows})
+            uid, day = params['uid'], params['date']
+            requested.append((uid, day))
+            return httpx.Response(200, json={'uid': uid, 'number': uid, 'transport_type': 'suburban', 'start_date': day, 'stops': [
+                {'station': {'code': 'a'}, 'arrival': None, 'departure': day + ' 12:00:00'},
+                {'station': {'code': 'b'}, 'arrival': day + ' 12:30:00', 'departure': None}]})
+        client.transport = httpx.MockTransport(handler)
+        state = case / 'state'
+        before = run_once(state, client, store, [corridor], lambda c: None, now=start)
+        assert all(r['status'] == 'published' for r in before)
+        phase[0] = 'B'
+        midnight = start.replace(hour=0) + timedelta(days=1)
+        result = run_once(state, client, store, [corridor], lambda c: None, now=midnight)
+        assert all(r['status'] == 'published' for r in result)
+        day = midnight.date().isoformat()
+        assert ('B', day) in requested
+        snapshot = store.scoped('c', day).read()
+        assert snapshot is not None and any(j.train_number == 'B' for j in snapshot['journeys'])
+        count = len(requested)
+        run_once(state, client, store, [corridor], lambda c: None, now=midnight + timedelta(minutes=5))
+        assert len(requested) == count

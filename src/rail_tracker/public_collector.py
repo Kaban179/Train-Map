@@ -7,34 +7,43 @@ import logging
 
 from rail_tracker.public_normalize import normalize_thread
 from rail_tracker.schedule_probe import ProbeClient, ProbeError
-from rail_tracker.quota import QuotaError
+from rail_tracker.quota import QuotaError, DEFAULT_REQUEST_LIMIT, RollingQuotaLedger
 from rail_tracker.public_bindings import raw_response_allows_binding
 
 
 class ProductionLedger:
     """Apply the routine ceiling atomically even to a research ledger."""
-    def __init__(self, ledger):
+    def __init__(self, ledger, *, provider_limits_only=False, request_limit=DEFAULT_REQUEST_LIMIT):
         self.ledger = ledger
+        self.provider_limits_only = provider_limits_only
+        self.request_limit = request_limit
 
     def reserve(self):
-        return self.ledger.reserve(max_ceiling=400)
+        return self.ledger.reserve(max_ceiling=self.request_limit, provider_limits_only=True) if self.provider_limits_only else self.ledger.reserve(max_ceiling=self.request_limit)
+
+    def snapshot(self):
+        if isinstance(self.ledger, RollingQuotaLedger):
+            return self.ledger.snapshot(provider_limits_only=self.provider_limits_only, max_ceiling=self.request_limit)
+        result = self.ledger.snapshot()
+        result['remaining'] = min(result['remaining'], max(0, self.request_limit - result['used']))
+        return result
 
     def block_until(self, until):
         return self.ledger.block_until(until)
 
 
 def collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
-            approved_aliases=None, now=None, geometry_catalog=None, thread_limit=100, allow_partial_threads=False, diagnostics=None, station_only=False):
+            approved_aliases=None, now=None, geometry_catalog=None, thread_limit=100, allow_partial_threads=False, diagnostics=None, station_only=False, schedule_refresh_since=None):
     try:
         return _collect(client, store, groups, corridor_id=corridor_id, timezone_name=timezone_name,
-                        approved_aliases=approved_aliases, now=now, geometry_catalog=geometry_catalog, thread_limit=thread_limit, allow_partial_threads=allow_partial_threads, diagnostics=diagnostics, station_only=station_only)
+                        approved_aliases=approved_aliases, now=now, geometry_catalog=geometry_catalog, thread_limit=thread_limit, allow_partial_threads=allow_partial_threads, diagnostics=diagnostics, station_only=station_only, schedule_refresh_since=schedule_refresh_since)
     except Exception:
         store.record_failure(now or datetime.now(timezone.utc))
         raise
 
 
 def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
-            approved_aliases=None, now=None, geometry_catalog=None, thread_limit=100, allow_partial_threads=False, diagnostics=None, station_only=False):
+            approved_aliases=None, now=None, geometry_catalog=None, thread_limit=100, allow_partial_threads=False, diagnostics=None, station_only=False, schedule_refresh_since=None):
     """Fetch all declared groups and dated threads before publishing anything.
 
     Groups are explicit station/date/category/event dictionaries. A group is not
@@ -60,6 +69,8 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
     def request(endpoint, params):
         key = make_cache_key(endpoint, params)
         cached = store.cache_get(key, receipt, 86400 if endpoint == 'schedule' else 172800)
+        if cached is not None and endpoint == 'schedule' and schedule_refresh_since is not None and cached[0] < schedule_refresh_since:
+            cached = None
         if cached is not None:
             source_times.append(cached[0])
             if endpoint == 'schedule':
@@ -158,7 +169,7 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
     seen = {}
     rejected = 0
     conflicted = set()
-    plan_key = make_cache_key('thread-selection-v2', [sorted(requests), thread_limit])
+    plan_key = make_cache_key('thread-selection-v3', [sorted(requests), thread_limit, sorted(threads)])
     saved_plan = store.cache_get(plan_key, receipt, 86400)
     if saved_plan is None:
         selected = sorted(threads, key=priority)[:thread_limit]
@@ -188,8 +199,8 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
             pending += 1
             unavailable.add((uid, day))
             continue
-        quota = client.ledger.ledger.snapshot()
-        if cached is None and (quota['used'] >= min(400, quota.get('approved_ceiling', 400)) or quota.get('blocked')):
+        quota = client.ledger.snapshot() if hasattr(client.ledger, "snapshot") else client.ledger.ledger.snapshot()
+        if cached is None and ((quota.get('remaining') is not None and quota['remaining'] <= 0) or quota.get('blocked')):
             pending += 1
             unavailable.add((uid, day))
             stop_reason = stop_reason or 'quota'

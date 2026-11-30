@@ -34,7 +34,7 @@ def groups_for_date(corridor, day):
 def retry_time(client, now):
     """Use the durable provider deadline when available, otherwise bound retries."""
     try:
-        deadline = client.ledger.ledger.snapshot().get('next_available_at')
+        deadline = (client.ledger.snapshot() if hasattr(client.ledger, 'snapshot') else client.ledger.ledger.snapshot()).get('next_available_at')
         if deadline and datetime.fromisoformat(deadline) > now:
             return deadline
     except (AttributeError, ValueError, TypeError):
@@ -42,7 +42,7 @@ def retry_time(client, now):
     return (now + timedelta(hours=1)).isoformat()
 
 
-def run_once(state_path, client, store, corridors, catalog_factory, *, now=None):
+def run_once(state_path, client, store, corridors, catalog_factory, *, now=None, refresh_now=False, clear_quota_wait=False):
     """Refresh station slices before spending quota on thread enrichment."""
     from .quota import QuotaError
     from .schedule_probe import ProbeError
@@ -60,6 +60,14 @@ def run_once(state_path, client, store, corridors, catalog_factory, *, now=None)
         db.execute('CREATE TABLE IF NOT EXISTS slice_progress (corridor TEXT NOT NULL, day TEXT NOT NULL, stage TEXT NOT NULL, reason TEXT, next_attempt TEXT, PRIMARY KEY(corridor, day))')
         db.commit()
         db.execute('BEGIN IMMEDIATE')
+        if clear_quota_wait:
+            db.execute("UPDATE slice_progress SET next_attempt=NULL WHERE reason='quota'")
+            try:
+                ledger = client.ledger
+                snapshot = ledger.snapshot() if hasattr(ledger, 'snapshot') else ledger.ledger.snapshot()
+                db.execute("UPDATE slice_progress SET next_attempt=? WHERE reason='rate_limited'", (snapshot.get('next_available_at'),))
+            except (AttributeError, ValueError, TypeError, QuotaError):
+                pass
         enabled = {c['id'] for c in corridors}
         store.prune_disabled(enabled)
         for table in ('slices', 'slice_progress'):
@@ -75,6 +83,19 @@ def run_once(state_path, client, store, corridors, catalog_factory, *, now=None)
                 db.execute(f'DELETE FROM {table} WHERE corridor=? AND day<?', (corridor['id'], (local_day - timedelta(days=1)).isoformat()))
             rows = db.execute('SELECT day, attempted, succeeded FROM slices WHERE corridor=?', (corridor['id'],)).fetchall()
             completed = {day for day, at, ok in rows if ok and timedelta(0) <= now - datetime.fromisoformat(at) < timedelta(hours=24)}
+            for day, at, ok in rows:
+                if day == local_day.isoformat() and datetime.fromisoformat(at).astimezone(ZoneInfo(corridor['timezone'])).date() < local_day:
+                    completed.discard(day)
+            # A cached publication retains the provider receipt, which can expire
+            # sooner than the successful scheduler attempt.
+            for day_str in list(completed):
+                scoped = store.scoped(corridor['id'], day_str)
+                if hasattr(scoped, 'read'):
+                    published = scoped.read()
+                    if published and now - published['received_at'] >= timedelta(hours=24):
+                        completed.discard(day_str)
+            if refresh_now:
+                completed.discard(local_day.isoformat())
             for day in due_dates(corridor, now, completed):
                 tasks.append((day != local_day, corridor['id'], corridor, day))
             # Previously completed slices and new station publications may need enrichment.
@@ -85,18 +106,19 @@ def run_once(state_path, client, store, corridors, catalog_factory, *, now=None)
         db.commit()
         for priority, corridor_id, corridor, day in tasks:
             day_str = day.isoformat()
-            row = db.execute('SELECT stage, next_attempt FROM slice_progress WHERE corridor=? AND day=?', (corridor_id, day_str)).fetchone()
+            row = db.execute('SELECT stage, next_attempt, reason FROM slice_progress WHERE corridor=? AND day=?', (corridor_id, day_str)).fetchone()
             legacy = db.execute('SELECT attempted, succeeded FROM slices WHERE corridor=? AND day=?', (corridor_id, day_str)).fetchone()
             if not row and priority != 2 and legacy and not legacy[1] and timedelta(0) <= now - datetime.fromisoformat(legacy[0]) < timedelta(hours=1):
                 continue
-            if row and row[0] == ('threads' if priority == 2 else 'stations') and row[1] and now < datetime.fromisoformat(row[1]):
+            if row and (row[2] == 'rate_limited' or row[0] == ('threads' if priority == 2 else 'stations')) and row[1] and now < datetime.fromisoformat(row[1]):
                 continue
             stage = 'threads' if priority == 2 else 'stations'
             if stage == 'threads' and row and row[0] == 'complete':
                 continue
             diagnostics = {}
             try:
-                revision = collect(client, store.scoped(corridor_id, day_str), groups_for_date(corridor, day), corridor_id=corridor_id, timezone_name=corridor['timezone'], geometry_catalog=catalog_factory(corridor), now=now, thread_limit=corridor['thread_limit'], station_only=stage == 'stations', allow_partial_threads=True, diagnostics=diagnostics)
+                local_midnight = datetime.combine(day, datetime.min.time(), tzinfo=ZoneInfo(corridor['timezone'])).astimezone(timezone.utc)
+                revision = collect(client, store.scoped(corridor_id, day_str), groups_for_date(corridor, day), corridor_id=corridor_id, timezone_name=corridor['timezone'], geometry_catalog=catalog_factory(corridor), now=now, thread_limit=corridor['thread_limit'], station_only=stage == 'stations', allow_partial_threads=True, diagnostics=diagnostics, schedule_refresh_since=local_midnight if day == now.astimezone(ZoneInfo(corridor['timezone'])).date() and stage == 'stations' else None)
                 if stage == 'stations':
                     db.execute('INSERT OR REPLACE INTO slices VALUES (?, ?, ?, 1)', (corridor_id, day_str, now.isoformat()))
                     next_stage, reason, retry = ('threads', None, None) if corridor['thread_limit'] else ('complete', None, None)

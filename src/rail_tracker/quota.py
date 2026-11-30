@@ -130,6 +130,9 @@ def _time(value):
     except (ValueError, TypeError, AttributeError):
         raise QuotaError("timezone-aware quota timestamp required") from None
 
+DEFAULT_REQUEST_LIMIT = 400
+
+
 class RollingQuotaLedger:
     """A separately initialized, fail-closed 24-hour attempt ledger."""
 
@@ -197,16 +200,16 @@ class RollingQuotaLedger:
         except (sqlite3.Error, TypeError, OverflowError) as exc:
             raise QuotaError('uninitialized or invalid rolling ledger') from exc
 
-    def reserve(self, now=None, *, max_ceiling=400):
+    def reserve(self, now=None, *, max_ceiling=DEFAULT_REQUEST_LIMIT, provider_limits_only=False):
         now = _time(now or datetime.now(timezone.utc))
-        if type(max_ceiling) is not int or not 0 <= max_ceiling <= 400:
+        if type(max_ceiling) is not int or max_ceiling < 0:
             raise QuotaError('invalid ceiling')
         with sqlite3.connect(self.path, timeout=30) as db:
             db.execute('BEGIN IMMEDIATE')
             blocked, times, logical = self._state(db, now)
             if blocked is not None and logical < _time(blocked):
                 raise QuotaError('provider requested backoff')
-            if len(times) >= max_ceiling:
+            if not provider_limits_only and len(times) >= max_ceiling:
                 raise QuotaError('budget exhausted')
             db.execute('INSERT INTO rolling_attempt VALUES (?)', (logical.isoformat(),))
             return len(times) + 1
@@ -224,8 +227,10 @@ class RollingQuotaLedger:
             except sqlite3.Error as exc:
                 raise QuotaError('uninitialized ledger') from exc
 
-    def snapshot(self, now=None):
+    def snapshot(self, now=None, *, provider_limits_only=False, max_ceiling=DEFAULT_REQUEST_LIMIT):
         from datetime import timedelta
+        if type(max_ceiling) is not int or max_ceiling <= 0:
+            raise QuotaError('invalid ceiling')
         now = _time(now or datetime.now(timezone.utc))
         with sqlite3.connect(self.path, timeout=30) as db:
             db.execute('BEGIN IMMEDIATE')
@@ -233,9 +238,9 @@ class RollingQuotaLedger:
             delays = [timedelta(0)]
             if blocked is not None:
                 delays.append(_time(blocked) - logical)
-            if len(times) >= 400:
-                delays.append(times[len(times)-400] + timedelta(hours=24) - logical)
+            if not provider_limits_only and len(times) >= max_ceiling:
+                delays.append(times[len(times)-max_ceiling] + timedelta(hours=24) - logical)
             delay = min(max(delays), datetime.max.replace(tzinfo=timezone.utc) - now)
             next_time = now + delay
-            return {'used': len(times), 'remaining': max(0, 400-len(times)),
+            return {'used': len(times), 'remaining': None if provider_limits_only else max(0, max_ceiling-len(times)),
                     'blocked': next_time > now, 'next_available_at': next_time.isoformat() if next_time > now else None}

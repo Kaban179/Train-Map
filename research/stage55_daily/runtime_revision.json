@@ -1,0 +1,19 @@
+{
+  "base": "9cb9d65acf071de9860f67a21998af26633e34b8",
+  "files": {
+    "docs/CONTRACTS.md": "22c0496bc40d7ac4fda44cc9a838ff0567572df4da45789627da20736c199135",
+    "docs/PROJECT_PLAN.md": "8ea5079bee5105e9fb24b3c22851066abda63b180a3c318c5bd768ef5b78e2ab",
+    "docs/deployment.md": "286cd10ae43a693bda6c6752c7a9592422649bbb7d6d54c43e6028004515bb91",
+    "src/rail_tracker/public_collector.py": "ff13325b1b1f445e7a62337765b0e09ba19297eb9fd1b0655aca42f343fd8e01",
+    "src/rail_tracker/public_scheduler.py": "6fb18104e5d242efcec5091a184d42cb0c3ebb74ba576e618c043bbab8c03017",
+    "src/rail_tracker/quota.py": "729a9aa1c9fdab28f53a212416629ea5ee3f30b94caea82a1cc9f447b14131cd",
+    "tests/test_public_collector.py": "b95fd36771a4147eac1ab495fa94ad4e85dff0bca1a5a63f5e7e9dde13ed3292",
+    "tests/test_public_daily_integration.py": "9b10d9b6dabb7f7bae1257e1d548ff31e9e33863528307cc2397baec857540ec",
+    "tests/test_public_scheduler.py": "077a9f51b2da8dbe3a7cc93c372161c644540c41877f90ccd6d00fef55f56156",
+    "tests/test_quota.py": "bb8c33d6d6e23e52f8e6ec97790f27a2412e03931a3c8224c96b374af6801936",
+    "tests/test_refresh_public.py": "8e56d55fe9a3f8595a9b02068ec3845a8a509c2dc943963df95d868e83492e45",
+    "tools/refresh_public.py": "b8ceff369dffab26ad6eeaf5a1af10c74fe3bd8485696c7ab74394e5c69837d6"
+  },
+  "sha256": "5863dab27801acb895ab191a3ba6e13e4d88d5f2e988fd8600a8efefc36e3526",
+  "algorithm": "sorted path SPACE sha256(bytes) LF, journal excluded"
+}

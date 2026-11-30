@@ -328,3 +328,25 @@ def test_empty_backoff_is_invalid_in_legacy_and_rolling(tmp_path):
         db.execute("UPDATE rolling_meta SET blocked_until = ''")
     with pytest.raises(QuotaError):
         ledger.reserve(now)
+
+
+def test_provider_limits_only_records_and_preserves_backoff(tmp_path):
+    from rail_tracker.quota import RollingQuotaLedger
+    now = datetime.now(timezone.utc)
+    old = QuotaLedger(tmp_path / 'old.db')
+    old.initialize(now - timedelta(hours=1), now + timedelta(hours=1), 400)
+    ledger = RollingQuotaLedger(tmp_path / 'rolling.db')
+    ledger.initialize_from_legacy(old.path, now)
+    with pytest.raises(QuotaError):
+        ledger.reserve(now)
+    assert ledger.reserve(now, max_ceiling=402) == 401
+    assert ledger.snapshot(now, max_ceiling=402)['remaining'] == 1
+    assert ledger.snapshot(now, max_ceiling=200)['remaining'] == 0
+    assert ledger.reserve(now, provider_limits_only=True) == 402
+    restarted = RollingQuotaLedger(ledger.path)
+    assert restarted.snapshot(now, provider_limits_only=True)['remaining'] is None
+    assert restarted.snapshot(now)['remaining'] == 0
+    restarted.block_until(now + timedelta(minutes=5))
+    with pytest.raises(QuotaError):
+        restarted.reserve(now, provider_limits_only=True)
+    assert restarted.snapshot(now, provider_limits_only=True)['blocked']

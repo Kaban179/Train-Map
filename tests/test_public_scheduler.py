@@ -141,3 +141,72 @@ def test_legacy_failed_slice_respects_backoff(tmp_path, monkeypatch):
     store = PublicStore(tmp_path / 'public.sqlite')
     run_once(state, None, store, [corridor], lambda c: None, now=now + timedelta(minutes=5))
     assert (now.date().isoformat(), True) not in calls
+
+
+def test_force_today_and_expired_receipt(tmp_path, monkeypatch):
+    corridor = dict(load_corridors()[0], thread_limit=0)
+    now = datetime(2026, 12, 31, 1, tzinfo=timezone.utc)
+    calls = []
+    def fake(client, scoped, groups, **kw):
+        calls.append(scoped.scope[1])
+        scoped.publish([], now - timedelta(hours=23))
+        return 'revision'
+    monkeypatch.setattr('rail_tracker.public_scheduler.collect', fake)
+    store = PublicStore(tmp_path / 'public.sqlite')
+    state = tmp_path / 'state.sqlite'
+    run_once(state, None, store, [corridor], lambda c: None, now=now)
+    calls.clear()
+    run_once(state, None, store, [corridor], lambda c: None, now=now + timedelta(minutes=5), refresh_now=True)
+    assert calls == ['2026-12-31']
+    calls.clear()
+    run_once(state, None, store, [corridor], lambda c: None, now=now + timedelta(minutes=10))
+    assert calls == []
+    run_once(state, None, store, [corridor], lambda c: None, now=now + timedelta(hours=1, minutes=1))
+    assert calls == ['2026-12-31']
+
+
+def test_startup_clears_quota_but_preserves_provider_wait(tmp_path, monkeypatch):
+    import sqlite3
+    corridor = dict(load_corridors()[0], thread_limit=0)
+    now = datetime(2026, 12, 31, 1, tzinfo=timezone.utc)
+    calls = []
+    monkeypatch.setattr('rail_tracker.public_scheduler.collect', lambda client, scoped, groups, **kw: calls.append(scoped.scope[1]) or 'revision')
+    store = PublicStore(tmp_path / 'public.sqlite')
+    state = tmp_path / 'state.sqlite'
+    run_once(state, None, store, [corridor], lambda c: None, now=now)
+    with sqlite3.connect(state) as db:
+        db.execute('DELETE FROM slices')
+        db.execute('UPDATE slice_progress SET stage=?, reason=?, next_attempt=?', ('stations', 'quota', (now + timedelta(hours=5)).isoformat()))
+    calls.clear()
+    run_once(state, None, store, [corridor], lambda c: None, now=now, clear_quota_wait=True)
+    assert calls == ['2026-12-31']
+    with sqlite3.connect(state) as db:
+        db.execute('DELETE FROM slices')
+        db.execute('UPDATE slice_progress SET stage=?, reason=?, next_attempt=?', ('stations', 'rate_limited', (now + timedelta(hours=5)).isoformat()))
+    calls.clear()
+    run_once(state, None, store, [corridor], lambda c: None, now=now, clear_quota_wait=True, refresh_now=True)
+    assert calls == []
+
+
+def test_rate_limit_deadline_recomputed_after_policy_change(tmp_path, monkeypatch):
+    import sqlite3
+    from types import SimpleNamespace
+    corridor = dict(load_corridors()[0], thread_limit=0)
+    now = datetime(2026, 12, 31, 1, tzinfo=timezone.utc)
+    calls = []
+    monkeypatch.setattr('rail_tracker.public_scheduler.collect', lambda client, scoped, groups, **kw: calls.append(scoped.scope[1]) or 'revision')
+    store = PublicStore(tmp_path / 'public.sqlite')
+    state = tmp_path / 'state.sqlite'
+    run_once(state, None, store, [corridor], lambda c: None, now=now)
+    deadline = now + timedelta(minutes=10)
+    with sqlite3.connect(state) as db:
+        db.execute('DELETE FROM slices')
+        db.execute('UPDATE slice_progress SET stage=?, reason=?, next_attempt=?', ('stations', 'rate_limited', (now + timedelta(hours=24)).isoformat()))
+    client = SimpleNamespace(ledger=SimpleNamespace(snapshot=lambda: {'next_available_at': deadline.isoformat()}))
+    calls.clear()
+    run_once(state, client, store, [corridor], lambda c: None, now=now, clear_quota_wait=True)
+    assert calls == []
+    with sqlite3.connect(state) as db:
+        assert db.execute('SELECT next_attempt FROM slice_progress').fetchone()[0] == deadline.isoformat()
+    run_once(state, client, store, [corridor], lambda c: None, now=deadline)
+    assert calls == ['2026-12-31']

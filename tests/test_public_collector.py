@@ -392,3 +392,25 @@ def test_reordered_observations_preserve_strong_identity_without_quota(tmp_path,
     assert after['journeys'] == before['journeys']
     assert next(o for o in after['observations'] if o.train_number == '1').linked_journey_id == before['journeys'][0].id
     assert after['journey_received_at'] == before['journey_received_at']
+
+
+def test_thread_fetch_above_400_and_lowered_limit(tmp_path):
+    from rail_tracker.quota import RollingQuotaLedger
+    old = QuotaLedger(tmp_path / 'old.sqlite')
+    old.initialize(NOW - timedelta(hours=1), NOW + timedelta(hours=1), 400)
+    ledger = RollingQuotaLedger(tmp_path / 'rolling.sqlite')
+    ledger.initialize_from_legacy(old.path, NOW)
+    calls = []
+    def handler(request):
+        calls.append(request.url.path)
+        return response(request)
+    client = ProbeClient('test', ProductionLedger(ledger, request_limit=600), transport=httpx.MockTransport(handler))
+    store = PublicStore(tmp_path / 'public.sqlite')
+    run(client, store)
+    assert len(calls) == 2 and 'thread' in calls[-1]
+    assert ledger.snapshot(max_ceiling=600)['used'] == 402
+    client.ledger = ProductionLedger(ledger, request_limit=200)
+    with store.connect() as db:
+        db.execute('DELETE FROM response_cache')
+    with pytest.raises(QuotaError):
+        run(client, store)
