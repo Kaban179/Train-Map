@@ -1,0 +1,32 @@
+{
+  "scope": "Final stage 5.5 daily implementation, tests, documentation and aggregate evidence. Acceptance log excluded to avoid self-reference.",
+  "files": {
+    "configs/corridors.json": "b6c729f7e17cc0b84d4cc1aea9264bcaefcc90d61c7c8975f88e6d65277145e6",
+    "docs/CONTRACTS.md": "08406fdf99664be54fa3f1ead160f1e05c48232775087a28c06777ddc6d7686e",
+    "docs/PROJECT_PLAN.md": "ef355eec7236516a659947539fec855f0088d5e9fac90c4aebbdd2042892489a",
+    "docs/api.md": "3e563d9c9ec49f4bb9163ee49c6536cab93c5966f0910e098c5c03074bcab593",
+    "docs/architecture.md": "7de2980aa87cfb62fe674212d089209deb6060427c248d686e31a09ffa5c910d",
+    "docs/deployment.md": "563d8ae0d7c9e7827b97d2c1b2f130bfc831086bfa6d93eeb4e45b8ab5ea5082",
+    "frontend/src/MapView.tsx": "287804aeff2aa1ab4caa7bb04d278e14f7e007b4a995db1874edec903d09b223",
+    "frontend/src/api.ts": "0ac63272700bc9c6d3e7a1f86ed384630db11d3f22e6792534f8b288f5355d6a",
+    "frontend/src/fixture.ts": "7745cb77959521aeea05f00f871c49f669cc0be69cbe4eee403e982e93b04bba",
+    "frontend/src/main.tsx": "51ce15db9cfaca845c5b04197d4dabbb09b5264d55c1f979c91c874878aabc11",
+    "frontend/src/motion.ts": "b3ce72599de0fd82b546345a4043d9fda9787a5c429c932f458cb7b41474de3d",
+    "frontend/tests/api.test.mjs": "f6ff3bd437dd83b0cea4dcd05e5469d9890bf289650f9fbd7d8cc7576ea3f67c",
+    "frontend/tests/motion.test.mjs": "7698b42ee54dd6517b2938905848e3e5d434078d41b77db9afbf6a12274dc172",
+    "research/stage55_daily/checks.json": "6d6c2d7310568fd1b92b2c1b88a4af05c72ddf711e57cbcf0d685ebf0b6f0602",
+    "src/rail_tracker/public_api.py": "004c1567f1fd4afdc193f684ce29d0d70b7688cd85fb67adedb616bf2e56dab0",
+    "src/rail_tracker/public_collector.py": "dd77e996e04ff902be1700781b23106565a835486ecfdcbff174d794fb0cef64",
+    "src/rail_tracker/public_config.py": "11b3f4e55d5e28ae9badb640a872fecc86d689733341394a5a7099f4bf7b8fc2",
+    "src/rail_tracker/public_scheduler.py": "d1ee4090c33ac18ab9f7977a14ce4e0359314aae7fb2a493d7c0db45cb3de446",
+    "src/rail_tracker/public_store.py": "d898877fe7c2b55ea820eee0445fd57a79e69e5af22d436bc8264c2d12f66a8d",
+    "src/rail_tracker/public_web.py": "ec10fee6bb0d167c937f2f74f26d0370237cde185b7dc2b08161dd537167e013",
+    "src/rail_tracker/quota.py": "66761b446b6cb2269e948dcc15d559091af8798cd3ea87ecd52e1700416787b0",
+    "tests/test_public_daily_integration.py": "fdfffa25fc078ecec134ed75aef4cda0e96df1b5d116c0ac15707bc2d0da0c0d",
+    "tests/test_public_scheduler.py": "81d645926cf68d19c485e2c3bf36d6eec02ea08b7b9adbbad646317a878ba036",
+    "tests/test_public_scopes.py": "b8db8473caea7c76bea4fa08bb38a4c75c43ba4cff06e4b056691166a8097f24",
+    "tests/test_quota.py": "f0ec7693ca4c4e8100ec1d49c5f579f99157a9158370e32d1013c0a0c22c823b",
+    "tools/migrate_public_quota.py": "46ab032a80c9aa12bbd8cfe706f8e741f117d1fbb570c63eb5b4246946569224",
+    "tools/refresh_public.py": "8286aaea394ced9c617f3b68dd092a9d5b885a718233fe375ec06d3dd5445020"
+  }
+}

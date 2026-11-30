@@ -65,3 +65,24 @@ test("main load does not wait for station observation pages", async () => {
     globalThis.fetch = original;
   }
 });
+
+test("cursor conflict restarts from the new revision without mixing pages", async () => {
+  const original = globalThis.fetch;
+  let count = 0;
+  try {
+    globalThis.fetch = async () => {
+      count++;
+      if (count === 2) return { ok: false, status: 409 };
+      const data = count === 1
+        ? { observations: [{ id: "old-2026-11-29" }], next_cursor: "old" }
+        : count === 3
+          ? { observations: [{ id: "new-2026-11-30" }], next_cursor: "new" }
+          : { observations: [{ id: "new-second" }], next_cursor: null };
+      return { ok: true, json: async () => data };
+    };
+    const progress = [];
+    const rows = await loadObservations("?corridor_id=x", (items) => progress.push(items.map((x) => x.id)));
+    assert.deepEqual(rows.map((x) => x.id), ["new-2026-11-30", "new-second"]);
+    assert.deepEqual(progress[1], []);
+  } finally { globalThis.fetch = original; }
+});

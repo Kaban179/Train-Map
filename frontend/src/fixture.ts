@@ -94,6 +94,7 @@ export function fixture(stations: Stations, coordinates: [number, number][]) {
   };
   return {
     data: {
+      corridors: [],
       corridor: {
         id: "test",
         name: "Тест",

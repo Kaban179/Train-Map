@@ -1,0 +1,165 @@
+from datetime import datetime, timedelta, timezone
+
+import httpx
+
+from rail_tracker.public_collector import ProductionLedger
+from rail_tracker.public_scheduler import run_once
+from rail_tracker.public_store import PublicStore
+from rail_tracker.quota import QuotaLedger, RollingQuotaLedger
+from rail_tracker.schedule_probe import ProbeClient
+
+
+def setup(tmp_path, used=0):
+    now = datetime.now(timezone.utc)
+    legacy = QuotaLedger(tmp_path / 'legacy.sqlite')
+    legacy.initialize(now - timedelta(days=1), now + timedelta(days=2), used)
+    ledger = RollingQuotaLedger(tmp_path / 'rolling.sqlite')
+    ledger.initialize_from_legacy(legacy.path, now)
+    store = PublicStore(tmp_path / 'public.sqlite')
+    calls = []
+    def handler(request):
+        calls.append(str(request.url.path))
+        return httpx.Response(200, json={'pagination': {'total': 0, 'offset': 0, 'limit': 100}, 'schedule': []})
+    client = ProbeClient('test', ProductionLedger(ledger), transport=httpx.MockTransport(handler))
+    corridor = dict(id='c', timezone='UTC', preload_hour=0, stations=['a'], terminals=[], anchors=['a'], categories=['suburban'], thread_limit=100)
+    return now, ledger, store, client, corridor, calls
+
+
+def test_preloaded_day_is_not_repeated_at_midnight(tmp_path):
+    now, ledger, store, client, corridor, calls = setup(tmp_path)
+    today = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    result = run_once(tmp_path / 'state', client, store, [corridor], lambda c: None, now=today)
+    assert [r['status'] for r in result] == ['published', 'published']
+    count = len(calls)
+    result = run_once(tmp_path / 'state', client, store, [corridor], lambda c: None, now=today.replace(hour=0) + timedelta(days=1))
+    assert all(r['day'] != (today.date() + timedelta(days=1)).isoformat() for r in result)
+    assert len(calls) >= count
+
+
+def test_two_corridors_share_cache_without_erasing_scopes(tmp_path):
+    now, ledger, store, client, corridor, calls = setup(tmp_path)
+    other = dict(corridor, id='d')
+    result = run_once(tmp_path / 'state', client, store, [corridor, other], lambda c: None, now=now)
+    assert all(r['status'] == 'published' for r in result)
+    day = now.date().isoformat()
+    assert store.scoped('c', day).read() is not None
+    assert store.scoped('d', day).read() is not None
+    assert len(calls) == 4
+
+
+def test_failed_request_restart_reuses_successful_pages(tmp_path):
+    now, ledger, store, client, corridor, calls = setup(tmp_path)
+    original = client.transport
+    def fail_second(request):
+        if len(calls) == 1:
+            calls.append('failed')
+            raise httpx.ConnectError('offline', request=request)
+        return original.handler(request)
+    client.transport = httpx.MockTransport(fail_second)
+    result = run_once(tmp_path / 'state', client, store, [corridor], lambda c: None, now=now)
+    assert result[0]['status'] == 'failed'
+    client.transport = original
+    result = run_once(tmp_path / 'state', client, store, [corridor], lambda c: None, now=now + timedelta(hours=2))
+    assert all(r['status'] == 'published' for r in result)
+    assert len(calls) == 5
+
+
+def test_exhausted_budget_never_sends_request(tmp_path):
+    now, ledger, store, client, corridor, calls = setup(tmp_path, used=400)
+    result = run_once(tmp_path / 'state', client, store, [corridor], lambda c: None, now=now)
+    assert result[0]['status'] == 'failed'
+    assert calls == []
+
+
+def test_budget_expires_after_wall_and_monotonic_day(tmp_path, monkeypatch):
+    import rail_tracker.quota as quota
+    now, ledger, store, client, corridor, calls = setup(tmp_path, used=400)
+    clock = [now + timedelta(days=1, seconds=1)]
+    class FakeDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock[0] if tz else clock[0].replace(tzinfo=None)
+    with __import__('sqlite3').connect(ledger.path) as db:
+        mono = db.execute('SELECT monotonic FROM rolling_meta').fetchone()[0]
+    monkeypatch.setattr(quota, 'datetime', FakeDatetime)
+    from types import SimpleNamespace
+    monkeypatch.setattr(quota, 'time', SimpleNamespace(monotonic=lambda: mono + 86401))
+    result = run_once(tmp_path / 'state', client, store, [corridor], lambda c: None, now=clock[0])
+    assert all(r['status'] == 'published' for r in result)
+    assert calls
+
+
+
+def overnight_handler(day, calls):
+    following = (day + timedelta(days=1)).isoformat()
+    day = day.isoformat()
+    def handler(request):
+        calls.append((request.url.path, dict(request.url.params)))
+        if 'schedule' in request.url.path:
+            rows = []
+            if request.url.params['date'] == day:
+                rows = [{'departure': f'{day} 23:50:00', 'arrival': None,
+                         'thread': {'uid': 'u', 'number': '1', 'transport_type': 'suburban'}}]
+            return httpx.Response(200, json={'pagination': {'total': len(rows), 'offset': 0, 'limit': 100}, 'schedule': rows})
+        return httpx.Response(200, json={'uid': 'u', 'number': '1', 'transport_type': 'suburban', 'start_date': day, 'stops': [
+            {'station': {'code': 'a'}, 'arrival': None, 'departure': f'{day} 23:50:00'},
+            {'station': {'code': 'b'}, 'arrival': f'{following} 00:10:00', 'departure': None}]})
+    return handler
+
+
+def test_overnight_journey_remains_after_midnight(tmp_path):
+    now, ledger, store, client, corridor, calls = setup(tmp_path)
+    noon = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    client.transport = httpx.MockTransport(overnight_handler(noon.date(), calls))
+    state = tmp_path / 'state'
+    results = run_once(state, client, store, [corridor], lambda c: None, now=noon)
+    assert all(r['status'] == 'published' for r in results)
+    first = store.read()['journeys']
+    assert len(first) == 1
+    assert first[0].stops[-1].arrival_utc.date() == noon.date() + timedelta(days=1)
+    midnight = noon.replace(hour=0) + timedelta(days=1, minutes=1)
+    results = run_once(state, client, store, [corridor], lambda c: None, now=midnight)
+    assert all(r['status'] == 'published' for r in results)
+    assert first[0].id in {j.id for j in store.read()['journeys']}
+
+
+def test_old_thread_cache_does_not_age_fresh_schedule(tmp_path):
+    from rail_tracker.public_collector import collect
+    from rail_tracker.public_core import estimate_schedule
+    now, ledger, store, client, corridor, calls = setup(tmp_path)
+    day = now.date()
+    client.transport = httpx.MockTransport(overnight_handler(day, calls))
+    group = [dict(station='a', date=day.isoformat(), category='suburban', event='departure')]
+    scoped = store.scoped('c', day.isoformat())
+    collect(client, scoped, group, corridor_id='c', timezone_name='UTC', now=now)
+    calls.clear()
+    fresh = now + timedelta(hours=30)
+    collect(client, scoped, group, corridor_id='c', timezone_name='UTC', now=fresh)
+    assert sum('thread' in path for path, _ in calls) == 0
+    assert sum('schedule' in path for path, _ in calls) == 1
+    snapshot = store.read()
+    journey = snapshot['journeys'][0]
+    received = snapshot['journey_received_at'][journey.id]
+    assert received == fresh
+    position = estimate_schedule(journey, None, fresh, received, stale=(fresh - received > timedelta(hours=24)))
+    assert not position.stale and position.missing_reason != 'stale'
+
+
+def test_legacy_multiple_query_days_keep_original_age_after_gap(tmp_path):
+    from rail_tracker.public_collector import collect
+    now, ledger, store, client, corridor, calls = setup(tmp_path)
+    day = now.date()
+    client.transport = httpx.MockTransport(overnight_handler(day, calls))
+    group = [dict(station='a', date=day.isoformat(), category='suburban', event='departure')]
+    collect(client, store, group, corridor_id='c', timezone_name='UTC', now=now)
+    legacy = store.read()
+    original = legacy['observations'][0]
+    second = original.model_copy(update={'id': 'second', 'query_date': day + timedelta(days=1)})
+    store.publish(legacy['journeys'], now, observations=[original, second])
+    store.import_legacy('c', day + timedelta(days=3), 'UTC')
+    for query_day in (day, day + timedelta(days=1)):
+        scope = store.scoped('c', query_day.isoformat()).read()
+        assert scope['received_at'] == now
+        assert {o.query_date for o in scope['observations']} == {query_day}
+        assert len(scope['journeys']) == 1
+    assert all(s['checked_at'] == now for s in store.read()['scopes'])

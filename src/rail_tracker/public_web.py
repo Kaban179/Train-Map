@@ -1,5 +1,6 @@
 """Serve only the built UI and explicitly public map resources."""
 import json
+import os
 import re
 from pathlib import Path
 
@@ -70,6 +71,19 @@ def install_web(app):
 
     @app.get('/{folder}/{name}')
     def public_file(folder: str, name: str):
+        if folder == 'geometry' and name == 'stations.geojson':
+            from .public_config import load_corridors, DEFAULT_CONFIG
+            paths = [PUBLIC_FILES['/geometry/stations.geojson']]
+            paths.extend(ROOT / c['station_geojson'] for c in load_corridors(os.environ.get('RAIL_PUBLIC_CONFIG', str(DEFAULT_CONFIG))) if c.get('station_geojson'))
+            features = []
+            for station_path in dict.fromkeys(paths):
+                if not trusted_file(station_path):
+                    raise HTTPException(404)
+                data = json.loads(station_path.read_text(encoding='utf-8'))
+                if data.get('type') != 'FeatureCollection' or not isinstance(data.get('features'), list):
+                    raise HTTPException(500)
+                features.extend(data['features'])
+            return {'type': 'FeatureCollection', 'features': features}
         path = PUBLIC_FILES.get(f'/{folder}/{name}')
         if path is None or not trusted_file(path):
             raise HTTPException(404)

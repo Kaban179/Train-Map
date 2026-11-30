@@ -25,6 +25,9 @@ function lengthsFor(g: RouteGeometry) {
   }
   return result;
 }
+export function matchesSnapshot(j: Journey, p: PublicPositionSnapshot): boolean {
+  return p.journey_id === j.id && p.geometry_id === j.geometry_id && p.geometry_version === j.geometry_version;
+}
 export function position(
   j: Journey,
   p: PublicPositionSnapshot,

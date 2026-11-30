@@ -1,0 +1,105 @@
+{
+  "started_at": "2026-11-30T08:41:33.590137+00:00",
+  "finished_at": "2026-11-30T08:47:01.319685+00:00",
+  "results": [
+    {
+      "corridor": "moscow-klin",
+      "day": "2026-11-30",
+      "status": "published",
+      "revision": "f2f97cde5c7762930ce9986b84cc66490081c6740b126dc2f56f9b2340707a8e"
+    }
+  ],
+  "before": {
+    "used": 240,
+    "remaining": 160,
+    "blocked": false,
+    "next_available_at": null
+  },
+  "after": {
+    "used": 400,
+    "remaining": 0,
+    "blocked": true,
+    "next_available_at": "2026-12-01T08:40:12.130451+00:00"
+  },
+  "attempted": {
+    "D": 116,
+    "T": 44,
+    "S": 0
+  },
+  "journeys": 124,
+  "observations": 15022,
+  "bound_journeys": 38,
+  "service_dates": [
+    "2026-11-28",
+    "2026-11-29",
+    "2026-11-30"
+  ],
+  "revision": "f39c796df97805edf19709ab4699a7e58bf9030f17287405554ca5061409de90",
+  "limitations": [
+    "Local Windows check, not VPS or 24/7",
+    "Coverage partial; unverified variants have no coordinates",
+    "No live requests for additional corridors",
+    "160 new attempts; existing 240 retained; reserve untouched"
+  ],
+  "source_quota_audit": {
+    "verdict": "PASS",
+    "agent": "quota_audit",
+    "model": "gpt-6.2-astra",
+    "reasoning": "high",
+    "condition": "Offline migration after stopping legacy collectors and draining HTTP requests"
+  },
+  "tests": {
+    "python": "134 passed, 2 skipped, 1 dependency warning after scoped-error and cursor fixes",
+    "daily_integration": "8 passed",
+    "frontend": "12 passed, TypeScript and Vite build passed",
+    "contracts": "generate_contracts --check passed"
+  },
+  "ui": {
+    "browser": "IAB",
+    "observed": "Map, 88 real dated journeys, expandable list, partial coverage, source/calculated labels; observed during collection before publication",
+    "upstream_calls_from_frontend": 0
+  },
+  "restarted_tick": {
+    "started_at": "2026-11-30T08:50:23.807319+00:00",
+    "finished_at": "2026-11-30T08:50:24.433253+00:00",
+    "results": [],
+    "before": {
+      "used": 400,
+      "remaining": 0,
+      "blocked": true,
+      "next_available_at": "2026-12-01T08:40:12.130451+00:00"
+    },
+    "after": {
+      "used": 400,
+      "remaining": 0,
+      "blocked": true,
+      "next_available_at": "2026-12-01T08:40:12.131381+00:00"
+    },
+    "attempted": {
+      "D": 0,
+      "T": 0,
+      "S": 0
+    },
+    "journeys": 124,
+    "observations": 15022,
+    "bound_journeys": 38,
+    "service_dates": [
+      "2026-11-28",
+      "2026-11-29",
+      "2026-11-30"
+    ],
+    "revision": "7da9836fb0c4115967aa17606d2135cfc97bd711c863f8eda5c92243f1260ccf"
+  },
+  "persistent_startup": {
+    "started": false,
+    "reason": "Automatic approval review rejected permanent background API/scheduler using credentials and future network writes; explicit user approval is required. No workaround attempted.",
+    "temporary_api_stopped": true
+  },
+  "execution": {
+    "entrypoint": "rail_tracker.public_scheduler.run_once",
+    "verification_helper": "data/stage55/daily_check.py",
+    "helper_sha256": "ecc60020a89bbb388f5e61e9a53267a29eaa8f0da477e9d3421bba0282bed0cb",
+    "restart_after_seconds": 530,
+    "network_calls_second_tick": 0
+  }
+}

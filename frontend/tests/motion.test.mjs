@@ -81,3 +81,11 @@ test("short routes retain bends and clip endpoints on forward and reverse geomet
     [],
   );
 });
+
+test("snapshot must match journey and geometry before drawing", async () => {
+  const { matchesSnapshot } = await import("../src/motion.ts");
+  const snapshot = { ...p, journey_id: "j" };
+  assert.equal(matchesSnapshot(j, snapshot), true);
+  assert.equal(matchesSnapshot(j, { ...snapshot, geometry_version: "new" }), false);
+  assert.equal(matchesSnapshot(j, { ...snapshot, journey_id: "other" }), false);
+});

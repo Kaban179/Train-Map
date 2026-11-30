@@ -45,6 +45,7 @@ function App() {
     [lastSuccess, setLastSuccess] = useState(0),
     [clock, setClock] = useState(Date.now()),
     [data, setData] = useState<Data | null>(null),
+    [corridorId, setCorridorId] = useState<string | undefined>(),
     [error, setError] = useState(""),
     [dark, setDark] = useState(false),
     [query, setQuery] = useState(""),
@@ -74,7 +75,9 @@ function App() {
   );
   const [benchmarkRunning, setBenchmarkRunning] = useState(false);
   useEffect(() => () => benchmarkCleanup.current?.(), []);
+  const refreshGeneration = useRef(0);
   const refresh = useCallback(async () => {
+    const generation = ++refreshGeneration.current;
     try {
       if (
         import.meta.env.DEV &&
@@ -100,15 +103,17 @@ function App() {
         setError("");
         return;
       }
-      const d = await load();
+      const d = await load(corridorId);
+      if (generation !== refreshGeneration.current) return;
       setMapStations(d.stations);
       setData(d);
       setLastSuccess(Date.now());
       setError("");
     } catch (e) {
+      if (generation !== refreshGeneration.current) return;
       setError(e instanceof Error ? e.message : "Не удалось получить данные");
     }
-  }, []);
+  }, [corridorId]);
   useEffect(() => {
     fetch("/geometry/stations.geojson")
       .then((r) => r.json())
@@ -319,7 +324,8 @@ function App() {
         <header>
           <div>
             <small>КАРТА ДВИЖЕНИЯ</small>
-            <h1>Москва — Клин</h1>
+            <h1>{data?.corridor.name || "Москва — Клин"}</h1>
+            {data && data.corridors.length > 1 && <select aria-label="Участок" value={data.corridor.id} onChange={(e) => { setSelected(null); setFollow(false); setCorridorId(e.target.value); }}>{data.corridors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
           </div>
           <button
             className="icon"
@@ -494,7 +500,7 @@ function App() {
             ? " · данные устарели"
             : ""}
         </div>
-        {data?.status.coverage.map((c, i) => (
+        {data?.status.coverage.filter((c) => c.corridor_id === data.corridor.id).map((c, i) => (
           <div className="coverage" key={i}>
             Покрытие: {c.state}
             {c.explanation ? " · " + c.explanation : ""}

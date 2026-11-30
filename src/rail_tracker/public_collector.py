@@ -24,17 +24,17 @@ class ProductionLedger:
 
 
 def collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
-            approved_aliases=None, now=None, geometry_catalog=None):
+            approved_aliases=None, now=None, geometry_catalog=None, thread_limit=100, allow_partial_threads=False):
     try:
         return _collect(client, store, groups, corridor_id=corridor_id, timezone_name=timezone_name,
-                        approved_aliases=approved_aliases, now=now, geometry_catalog=geometry_catalog)
+                        approved_aliases=approved_aliases, now=now, geometry_catalog=geometry_catalog, thread_limit=thread_limit, allow_partial_threads=allow_partial_threads)
     except Exception:
         store.record_failure(now or datetime.now(timezone.utc))
         raise
 
 
 def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
-            approved_aliases=None, now=None, geometry_catalog=None):
+            approved_aliases=None, now=None, geometry_catalog=None, thread_limit=100, allow_partial_threads=False):
     """Fetch all declared groups and dated threads before publishing anything.
 
     Groups are explicit station/date/category/event dictionaries. A group is not
@@ -44,12 +44,15 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
         raise ValueError('production quota guard required')
     if not isinstance(groups, list) or not groups:
         raise ValueError('nonempty groups required')
+    if type(thread_limit) is not int or not 0 <= thread_limit <= 100:
+        raise ValueError('invalid thread limit')
     approved_aliases = approved_aliases or {}
     receipt = now or datetime.now(timezone.utc)
     if receipt.tzinfo is None or receipt.utcoffset() is None:
         raise ValueError('aware collection timestamp required')
 
     source_times = []
+    schedule_times = []
     fetched = []
     def make_cache_key(endpoint, params):
         return hashlib.sha256(json.dumps([endpoint, params], sort_keys=True, separators=(',', ':')).encode()).hexdigest()
@@ -59,6 +62,8 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
         cached = store.cache_get(key, receipt, 86400 if endpoint == 'schedule' else 172800)
         if cached is not None:
             source_times.append(cached[0])
+            if endpoint == 'schedule':
+                schedule_times.append(cached[0])
             return cached[1], None, cached[0]
         try:
             for name in ('httpx', 'httpcore', 'httpcore.connection', 'httpcore.http11', 'httpcore.http2', 'httpcore.proxy', 'httpcore.socks_proxy'):
@@ -68,10 +73,12 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
             if client._key in encoded:
                 raise ProbeError('unsafe source response')
             source_times.append(receipt)
+            if endpoint == 'schedule':
+                schedule_times.append(receipt)
             fetched.append(True)
             return result, key, receipt
         except Exception as exc:
-            if not (endpoint == 'thread' and isinstance(exc, ProbeError) and exc.status_code == 404):
+            if not (endpoint == 'thread' and (isinstance(exc, QuotaError) or isinstance(exc, ProbeError) and exc.status_code == 404)):
                 store.record_failure(receipt)
             raise
     requests = set()
@@ -143,25 +150,22 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
     results = {}
     def priority(target):
         relevant = [(o, t) for o, uid, day, t in observations if (uid, day) == target]
-        preferred = any((t.casefold().split(' — ')[0].strip().startswith(('москва', 'крюково', 'клин'))) for _, t in relevant)
         near = any(abs((o[o['query_event'] + '_utc'] - receipt).total_seconds()) <= 7200 for o, _ in relevant)
-        night = any((o[o['query_event'] + '_utc'].date().isoformat() != o['query_date']) for o, _ in relevant)
-        examples = any(o['train_number'].replace(' ', '') in ('6501', '6802') for o, _ in relevant)
-        return (not examples, not (preferred and near), not preferred, not night, target)
+        return (not near, target)
     matches = {}
     binding_allowed = {}
     vetoed = set()
     seen = {}
     rejected = 0
     conflicted = set()
-    plan_key = make_cache_key('thread-selection-v1', sorted(requests))
+    plan_key = make_cache_key('thread-selection-v2', [sorted(requests), thread_limit])
     saved_plan = store.cache_get(plan_key, receipt, 86400)
     if saved_plan is None:
-        selected = sorted(threads, key=priority)[:100]
+        selected = sorted(threads, key=priority)[:thread_limit]
         store.cache_put(plan_key, receipt, selected)
     else:
         selected = [tuple(item) for item in saved_plan[1]]
-        if len(selected) > 100 or len(set(selected)) != len(selected) or not set(selected) <= threads:
+        if len(selected) > thread_limit or len(set(selected)) != len(selected) or not set(selected) <= threads:
             raise ProbeError('invalid cached selection')
     for uid, day in selected:
         params = {'uid': uid, 'date': day, 'format': 'json'}
@@ -173,10 +177,14 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
             continue
         cached = store.cache_get(make_cache_key('thread', params), receipt, 172800)
         quota = client.ledger.ledger.snapshot()
-        if cached is None and quota['used'] >= min(400, quota['approved_ceiling']):
+        if cached is None and (quota['used'] >= min(400, quota.get('approved_ceiling', 400)) or quota.get('blocked')):
             continue
         try:
             response, cache_key, _ = request('thread', params)
+        except QuotaError:
+            if not allow_partial_threads:
+                raise
+            break
         except ProbeError as exc:
             if exc.status_code != 404:
                 raise
@@ -247,6 +255,11 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
         if len(candidates) == 1 and obs['id'] not in vetoed and not candidates.intersection(conflicted):
             obs['linked_journey_id'] = next(iter(candidates))
             obs['missing_reason'] = None
-    return store.publish(journeys, min(source_times, default=receipt), 'partial', observations=[o for o, _, _, _ in observations], rejected_threads_count=rejected,
+    journey_receipts = {}
+    for obs, _, _, _ in observations:
+        identity = obs['linked_journey_id']
+        if identity is not None:
+            journey_receipts[identity] = min(journey_receipts.get(identity, obs['received_at']), obs['received_at'])
+    return store.publish(journeys, min(schedule_times, default=receipt), 'partial', observations=[o for o, _, _, _ in observations], rejected_threads_count=rejected, journey_receipts=journey_receipts,
                          cancelled=[identity for identity, item in results.items() if item.cancelled], aliases=aliases,
                          source_refreshed=bool(fetched))

@@ -39,7 +39,8 @@ async function pages<T>(
 ): Promise<T[]> {
   let cursor: string | null = null;
   const all: T[] = [];
-  do {
+  let restarts = 0;
+  while (true) {
     let page: Record<string, unknown>;
     try {
       page = await get(
@@ -49,6 +50,12 @@ async function pages<T>(
           (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""),
       );
     } catch (e) {
+      if (cursor && e instanceof HttpError && e.status === 409 && restarts++ < 2) {
+        cursor = null;
+        all.length = 0;
+        onPage?.([]);
+        continue;
+      }
       if (
         optionalFirst404 &&
         !cursor &&
@@ -61,10 +68,11 @@ async function pages<T>(
     all.push(...(page[key] as T[]));
     onPage?.([...all]);
     cursor = page.next_cursor as string | null;
-  } while (cursor);
+    if (!cursor) break;
+  }
   return all;
 }
-export async function load() {
+export async function load(corridorId?: string) {
   const [corridors, stations, status] = await Promise.all([
     pages<CorridorsResponse["corridors"][number]>(
       "/api/v1/public/corridors",
@@ -73,7 +81,7 @@ export async function load() {
     get<Stations>("/geometry/stations.geojson"),
     get<StatusResponse>("/api/v1/public/status"),
   ]);
-  const corridor = corridors[0];
+  const corridor = corridors.find((item) => item.id === corridorId) || corridors[0];
   if (!corridor) throw Error("Нет доступного коридора");
   const q = "?corridor_id=" + encodeURIComponent(corridor.id);
   const [journeys, positions] = await Promise.all([
@@ -88,10 +96,14 @@ export async function load() {
   ]);
   return {
     corridor,
+    corridors,
     stations,
     status,
     journeys,
-    positions,
+    positions: positions.filter((position) => {
+      const journey = journeys.find((item) => item.id === position.journey_id);
+      return journey && journey.geometry_id === position.geometry_id && journey.geometry_version === position.geometry_version;
+    }),
     observations: [] as ScheduleObservation[],
   };
 }

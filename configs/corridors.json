@@ -1,0 +1,60 @@
+{
+  "corridors": [
+    {
+      "id": "moscow-klin",
+      "name": "Москва Ленинградская — Крюково — Клин",
+      "timezone": "Europe/Moscow",
+      "stations": [
+        "s2006004",
+        "s9603505",
+        "s9603458",
+        "s9603256",
+        "s9603478",
+        "s9603877",
+        "s9878110",
+        "s9603663",
+        "s9603401",
+        "s9603638",
+        "s9603404",
+        "s9603406",
+        "s9603486",
+        "s9603604",
+        "s9600212",
+        "s9603668",
+        "s9603761",
+        "s9603411",
+        "s9602925",
+        "s9603765",
+        "s9603468",
+        "s9603714",
+        "s9603732",
+        "s9603708",
+        "s9603744",
+        "s9603436",
+        "s9602944"
+      ],
+      "terminals": [
+        "s2006004",
+        "s9600212",
+        "s9602925",
+        "s9602944",
+        "s9603468",
+        "s9603486"
+      ],
+      "anchors": [
+        "s2006004",
+        "s9600212",
+        "s9602944"
+      ],
+      "coverage_version": "osm-20261126-candidate-1c617dc7",
+      "geometry_catalog": "geometry/stage55_reference_candidates.json",
+      "preload_hour": 12,
+      "thread_limit": 100,
+      "categories": [
+        "train",
+        "suburban"
+      ],
+      "geometry_type": "reviewed_reference"
+    }
+  ]
+}

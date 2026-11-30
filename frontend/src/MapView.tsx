@@ -6,7 +6,7 @@ import type {
   RouteGeometry,
   Stations,
 } from "./api";
-import { position, sliceRouteGeometry } from "./motion";
+import { matchesSnapshot, position, sliceRouteGeometry } from "./motion";
 import {
   updateFollow,
   frozenPosition,
@@ -331,6 +331,10 @@ export default function MapView(props: Props) {
         j: Journey,
         snap: PublicPositionSnapshot,
       ): [number, number] | null => {
+        if (!matchesSnapshot(j, snap)) {
+          frozen.delete(j.id);
+          return null;
+        }
         const g =
           j.geometry_id && j.geometry_version
             ? p.geometries[j.geometry_id + "@" + j.geometry_version]

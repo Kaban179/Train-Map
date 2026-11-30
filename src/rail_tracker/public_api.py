@@ -22,15 +22,20 @@ from .public_store import PublicStore
 
 
 def default_corridors():
-    path = Path(__file__).resolve().parents[2] / 'geometry' / 'station_bindings.json'
-    stations = _json.loads(path.read_text(encoding='utf-8'))
-    return [dict(id='moscow-klin', name='Москва Ленинградская — Крюково — Клин', station_ids=[s['provider_code'] for s in stations if s.get('reviewed')], coverage_version='osm-20261126-candidate-1c617dc7')]
+    from .public_config import load_corridors
+    return [dict(id=c['id'], name=c['name'], station_ids=c['stations'], coverage_version=c['coverage_version']) for c in load_corridors(os.environ.get('RAIL_PUBLIC_CONFIG', str(Path(__file__).resolve().parents[2] / 'configs/corridors.json')))]
 
 
 def create_app(store=None, geometry_catalog=None, corridors=None):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     catalog_path = os.environ.get('RAIL_PUBLIC_GEOMETRY_CATALOG')
-    catalog = geometry_catalog if geometry_catalog is not None else (load_catalog(catalog_path) if catalog_path else load_reference_catalog())
+    if geometry_catalog is not None:
+        catalog = geometry_catalog
+    elif catalog_path:
+        catalog = load_catalog(catalog_path)
+    else:
+        from .public_config import CorridorCatalog, load_corridors, DEFAULT_CONFIG
+        catalog = CorridorCatalog(load_corridors(os.environ.get('RAIL_PUBLIC_CONFIG', DEFAULT_CONFIG)))
     configured_corridors = [Corridor.model_validate(c) for c in (default_corridors() if corridors is None else corridors)]
 
     @app.middleware('http')
@@ -130,7 +135,7 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
         at = (at or datetime.now(timezone.utc)).astimezone(timezone.utc)
         items = sorted((j for j in s['journeys'] if j.corridor_id == corridor_id), key=lambda j: j.id)
         items, cursor = page(items, s, 'positions', corridor_id, limit, cursor, at.isoformat())
-        return dict(generated_at=at, positions=[estimate_schedule(j, catalog.for_journey(j), at, s['received_at'], cancelled=j.id in s.get('cancelled', []), stale=stale(s)) for j in items], next_cursor=cursor)
+        return dict(generated_at=at, positions=[estimate_schedule(j, catalog.for_journey(j), at, s.get('journey_received_at', {}).get(j.id, s['received_at']), cancelled=j.id in s.get('cancelled', []), stale=stale({**s, 'failure_reason': s.get('legacy_failure', s.get('failure_reason') if 'scopes' not in s else None) or (j.id in s.get('journey_failed', set())), 'received_at': s.get('journey_received_at', {}).get(j.id, s['received_at'])})) for j in items], next_cursor=cursor)
 
     @app.get('/api/v1/public/geometries/{geometry_id}', response_model=RouteGeometry)
     def geometry(geometry_id: str, version: str = Query(..., min_length=1, max_length=256)):
@@ -142,8 +147,12 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
     @app.get('/api/v1/public/status', response_model=StatusResponse)
     def status():
         s = read()
-        coverage = [dict(corridor_id=c, state='partial' if s['coverage'] == 'complete' else s['coverage'], explanation='Coverage is limited to the loaded snapshot', exclusions=['Transit without station stops is not guaranteed'], categories=sorted({j.category for j in s['journeys'] if j.corridor_id == c}), service_date=d, checked_at=s['received_at']) for c, d in sorted({(j.corridor_id, j.service_date) for j in s['journeys']})]
-        return dict(sources=[dict(source='yandex', state='stale' if stale(s) else 'ok', last_success_at=s['received_at'], last_event_at=s.get('last_event_at'), failure_reason=s.get('failure_reason'))], coverage=coverage)
+        coverage = [dict(corridor_id=x['corridor_id'], state='partial' if x['coverage'] == 'complete' else x['coverage'], explanation='Coverage is limited to the loaded snapshot', exclusions=['Transit without station stops is not guaranteed'], categories=sorted({j.category for j in s['journeys'] if j.corridor_id == x['corridor_id']} | {o.category for o in s['observations'] if o.corridor_id == x['corridor_id']}), service_date=x['service_date'], checked_at=x['checked_at']) for x in s.get('scopes', [dict(corridor_id=c, service_date=d, checked_at=s['received_at'], coverage=s['coverage']) for c, d in sorted({(j.corridor_id, j.service_date) for j in s['journeys']} | {(o.corridor_id, o.query_date) for o in s['observations']})])]
+        present = {(x['corridor_id'], str(x['service_date'])) for x in coverage}
+        for corridor, day, attempted in s.get('scope_failures', []):
+            if (corridor, day) not in present:
+                coverage.append(dict(corridor_id=corridor, state='unavailable', explanation='Collection failed', exclusions=[], categories=[], service_date=day, checked_at=datetime.fromisoformat(attempted)))
+        return dict(sources=[dict(source='yandex', state='unavailable' if s.get('no_success') else ('stale' if stale(s) else 'ok'), last_success_at=None if s.get('no_success') else s['received_at'], last_event_at=s.get('last_event_at'), failure_reason=s.get('failure_reason'))], coverage=coverage)
     from .public_web import install_web
     install_web(app)
     return app

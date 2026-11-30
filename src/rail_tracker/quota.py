@@ -1,5 +1,7 @@
 """Conservative durable reservations for a verified provider quota window."""
 import sqlite3
+import time
+import math
 from datetime import datetime, timezone
 
 
@@ -20,12 +22,18 @@ class QuotaLedger:
             if "batch_limit" not in columns:
                 db.execute("ALTER TABLE quota ADD COLUMN batch_limit INTEGER NOT NULL DEFAULT 50")
 
+    @staticmethod
+    def _check_migrated(db):
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='quota_migrated'").fetchone():
+            raise QuotaError("legacy ledger migrated")
+
     def initialize(self, starts, ends, known_used):
         start, end = _time(starts), _time(ends)
         if start >= end or not isinstance(known_used, int) or isinstance(known_used, bool) or not 0 <= known_used <= 500:
             raise QuotaError("invalid verified quota window or usage")
         with sqlite3.connect(self.path) as db:
             db.execute("BEGIN IMMEDIATE")
+            self._check_migrated(db)
             if db.execute("SELECT 1 FROM quota").fetchone():
                 raise QuotaError("ledger already initialized; reconciliation required")
             db.execute("INSERT INTO quota(id,starts,ends,used) VALUES(1,?,?,?)", (start.isoformat(), end.isoformat(), known_used))
@@ -36,6 +44,7 @@ class QuotaLedger:
             raise QuotaError('invalid ceiling')
         with sqlite3.connect(self.path, timeout=30) as db:
             db.execute("BEGIN IMMEDIATE")
+            self._check_migrated(db)
             row = db.execute("SELECT starts, ends, used, blocked_until, batch_used, batch_limit, approved_ceiling FROM quota WHERE id=1").fetchone()
             if not row:
                 raise QuotaError("unknown quota window or usage")
@@ -49,7 +58,7 @@ class QuotaLedger:
                 ceiling = min(ceiling, max_ceiling)
             if not _time(start) <= now < _time(end):
                 raise QuotaError("quota window unknown or expired")
-            if blocked and now < _time(blocked):
+            if blocked is not None and now < _time(blocked):
                 raise QuotaError("provider requested backoff")
             if used >= ceiling or batch >= batch_limit:
                 raise QuotaError("budget or batch exhausted")
@@ -63,11 +72,12 @@ class QuotaLedger:
             raise QuotaError("invalid approval")
         with sqlite3.connect(self.path, timeout=30) as db:
             db.execute("BEGIN IMMEDIATE")
+            self._check_migrated(db)
             row = db.execute("SELECT starts, ends, used, blocked_until, batch_used, batch_limit, approved_ceiling FROM quota WHERE id=1").fetchone()
             if not row:
                 raise QuotaError("unknown quota")
             start, end, used, blocked, batch, limit, ceiling = row
-            if not _time(start) <= now < _time(end) or (blocked and now < _time(blocked)):
+            if not _time(start) <= now < _time(end) or (blocked is not None and now < _time(blocked)):
                 raise QuotaError("window or backoff blocks approval")
             if used != expected_used or batch != limit or amount > ceiling - used:
                 raise QuotaError("usage changed, batch incomplete, or insufficient remaining budget")
@@ -81,12 +91,13 @@ class QuotaLedger:
             raise QuotaError("invalid reserve approval")
         with sqlite3.connect(self.path, timeout=30) as db:
             db.execute("BEGIN IMMEDIATE")
+            self._check_migrated(db)
             row = db.execute("SELECT starts, ends, used, blocked_until, approved_ceiling FROM quota WHERE id=1").fetchone()
             if not row:
                 raise QuotaError("unknown quota")
             start, end, used, blocked, ceiling = row
             if (not _time(start) <= now < _time(end) or used != expected_used
-                    or ceiling != 400 or (blocked and now < _time(blocked))):
+                    or ceiling != 400 or (blocked is not None and now < _time(blocked))):
                 raise QuotaError("window, usage or provider state changed")
             db.execute("UPDATE quota SET approved_ceiling=?, reserve_reason=? WHERE id=1", (limit, reason))
 
@@ -102,6 +113,7 @@ class QuotaLedger:
         until = _time(until).isoformat()
         with sqlite3.connect(self.path) as db:
             db.execute("BEGIN IMMEDIATE")
+            self._check_migrated(db)
             row = db.execute("SELECT blocked_until FROM quota WHERE id=1").fetchone()
             if not row:
                 raise QuotaError("unknown quota")
@@ -117,3 +129,113 @@ def _time(value):
         return value.astimezone(timezone.utc)
     except (ValueError, TypeError, AttributeError):
         raise QuotaError("timezone-aware quota timestamp required") from None
+
+class RollingQuotaLedger:
+    """A separately initialized, fail-closed 24-hour attempt ledger."""
+
+    def __init__(self, path):
+        self.path = str(path)
+
+    def initialize_from_legacy(self, legacy_path, now=None):
+        """Import verified legacy state and atomically fence the source ledger."""
+        from pathlib import Path
+        from datetime import timedelta
+        now = _time(now or datetime.now(timezone.utc))
+        source = Path(legacy_path).resolve()
+        if source == Path(self.path).resolve() or not source.is_file():
+            raise QuotaError('invalid legacy ledger')
+        with sqlite3.connect(self.path, timeout=30) as db:
+            db.execute("ATTACH DATABASE ? AS legacy", (str(source),))
+            if any(db.execute(f"PRAGMA {schema}.journal_mode").fetchone()[0].lower() != "delete" for schema in ("main", "legacy")):
+                raise QuotaError("migration requires DELETE journal mode on both databases")
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                if db.execute("SELECT 1 FROM legacy.sqlite_master WHERE name='quota_migrated'").fetchone():
+                    raise QuotaError('legacy ledger already migrated')
+                row = db.execute('SELECT starts, ends, used, blocked_until FROM legacy.quota WHERE id=1').fetchone()
+                if not row:
+                    raise QuotaError('unknown legacy usage')
+                start, end, used, blocked = row
+                if not _time(start) <= now < _time(end) or type(used) is not int or not 0 <= used <= 500:
+                    raise QuotaError('legacy state not verified')
+                blocked = _time(blocked).isoformat() if blocked is not None else None
+                if db.execute("SELECT 1 FROM main.sqlite_master WHERE name='rolling_meta'").fetchone():
+                    raise QuotaError('ledger already initialized')
+                db.execute('CREATE TABLE rolling_meta (id INTEGER PRIMARY KEY CHECK(id=1), last_time TEXT NOT NULL, blocked_until TEXT, logical_time TEXT NOT NULL, monotonic REAL NOT NULL)')
+                db.execute('CREATE TABLE rolling_attempt (at TEXT NOT NULL)')
+                db.execute('INSERT INTO rolling_meta VALUES (1, ?, ?, ?, ?)', (now.isoformat(), blocked, now.isoformat(), time.monotonic()))
+                db.executemany('INSERT INTO rolling_attempt VALUES (?)', [(now.isoformat(),)] * used)
+                db.execute('CREATE TABLE legacy.quota_migrated (id INTEGER PRIMARY KEY CHECK(id=1))')
+                db.execute('INSERT INTO legacy.quota_migrated VALUES (1)')
+            except sqlite3.Error as exc:
+                raise QuotaError('invalid legacy or destination ledger') from exc
+
+    def _state(self, db, now):
+        from datetime import timedelta
+        try:
+            row = db.execute('SELECT last_time, blocked_until, logical_time, monotonic FROM rolling_meta WHERE id=1').fetchone()
+            if not row or now < _time(row[0]):
+                raise QuotaError('unknown state or clock rollback')
+            last, blocked, logical, mono = row
+            logical = _time(logical)
+            if logical > _time(last) or type(mono) not in (int, float) or not math.isfinite(mono):
+                raise QuotaError('invalid clock state')
+            current_mono = time.monotonic()
+            delta = min((now - _time(last)).total_seconds(), max(0, current_mono - mono))
+            logical += timedelta(seconds=delta)
+            raw_times = [r[0] for r in db.execute('SELECT at FROM rolling_attempt ORDER BY at')]
+            times = [_time(raw) for raw in raw_times]
+            if any(raw != value.isoformat() for raw, value in zip(raw_times, times)):
+                raise QuotaError('noncanonical quota timestamp')
+            if any(t > logical for t in times):
+                raise QuotaError('future quota attempt')
+            if blocked is not None:
+                _time(blocked)
+            db.execute('UPDATE rolling_meta SET last_time=?, logical_time=?, monotonic=? WHERE id=1', (now.isoformat(), logical.isoformat(), current_mono))
+            db.execute('DELETE FROM rolling_attempt WHERE at<=?', ((logical - timedelta(hours=24)).isoformat(),))
+            return blocked, [t for t in times if t > logical - timedelta(hours=24)], logical
+        except (sqlite3.Error, TypeError, OverflowError) as exc:
+            raise QuotaError('uninitialized or invalid rolling ledger') from exc
+
+    def reserve(self, now=None, *, max_ceiling=400):
+        now = _time(now or datetime.now(timezone.utc))
+        if type(max_ceiling) is not int or not 0 <= max_ceiling <= 400:
+            raise QuotaError('invalid ceiling')
+        with sqlite3.connect(self.path, timeout=30) as db:
+            db.execute('BEGIN IMMEDIATE')
+            blocked, times, logical = self._state(db, now)
+            if blocked is not None and logical < _time(blocked):
+                raise QuotaError('provider requested backoff')
+            if len(times) >= max_ceiling:
+                raise QuotaError('budget exhausted')
+            db.execute('INSERT INTO rolling_attempt VALUES (?)', (logical.isoformat(),))
+            return len(times) + 1
+
+    def block_until(self, until):
+        until = _time(until)
+        with sqlite3.connect(self.path, timeout=30) as db:
+            db.execute('BEGIN IMMEDIATE')
+            try:
+                row = db.execute('SELECT blocked_until FROM rolling_meta WHERE id=1').fetchone()
+                if not row:
+                    raise QuotaError('unknown state')
+                if row[0] is None or _time(row[0]) < until:
+                    db.execute('UPDATE rolling_meta SET blocked_until=? WHERE id=1', (until.isoformat(),))
+            except sqlite3.Error as exc:
+                raise QuotaError('uninitialized ledger') from exc
+
+    def snapshot(self, now=None):
+        from datetime import timedelta
+        now = _time(now or datetime.now(timezone.utc))
+        with sqlite3.connect(self.path, timeout=30) as db:
+            db.execute('BEGIN IMMEDIATE')
+            blocked, times, logical = self._state(db, now)
+            delays = [timedelta(0)]
+            if blocked is not None:
+                delays.append(_time(blocked) - logical)
+            if len(times) >= 400:
+                delays.append(times[len(times)-400] + timedelta(hours=24) - logical)
+            delay = min(max(delays), datetime.max.replace(tzinfo=timezone.utc) - now)
+            next_time = now + delay
+            return {'used': len(times), 'remaining': max(0, 400-len(times)),
+                    'blocked': next_time > now, 'next_available_at': next_time.isoformat() if next_time > now else None}
