@@ -218,6 +218,8 @@ def test_selection_is_capped_at_100(tmp_path):
         db.execute('UPDATE quota SET batch_limit=400')
     run(client, store)
     assert len(calls) == 100
+    run(client, store)
+    assert len(calls) == 100
     assert len(store.read()['observations']) == 101
     assert sum(o.linked_journey_id is None for o in store.read()['observations']) == 1
 
@@ -316,3 +318,77 @@ def test_other_source_errors_remain_fatal(tmp_path, status, endpoint):
     with pytest.raises(ProbeError):
         run(client, store)
     assert store.read() is None
+
+
+def test_station_publication_then_partial_threads_resume(tmp_path):
+    calls = []
+    def handler(request):
+        calls.append(request.url.path)
+        if 'thread' in request.url.path:
+            return httpx.Response(429, headers={'Retry-After': '600'})
+        return response(request)
+    ledger, client, store = setup(tmp_path, handler)
+    diagnostics = {}
+    collect(client, store, GROUPS, corridor_id='c', timezone_name='Europe/Moscow', thread_limit=100, station_only=True, diagnostics=diagnostics)
+    assert len(store.read()['observations']) == 1
+    assert diagnostics['pending_threads'] == 1
+    collect(client, store, GROUPS, corridor_id='c', timezone_name='Europe/Moscow', allow_partial_threads=True, diagnostics=diagnostics)
+    assert diagnostics == {'pending_threads': 1, 'stop_reason': 'rate_limited'}
+    assert len(store.read()['observations']) == 1
+    assert sum('schedule' in path for path in calls) == 1
+
+
+def test_expired_thread_preserved_without_quota(tmp_path):
+    ledger, client, store = setup(tmp_path)
+    run(client, store)
+    prior = store.read()
+    import sqlite3
+    with store.connect() as db:
+        db.execute("DELETE FROM response_cache WHERE payload LIKE '%stops%'")
+    with sqlite3.connect(ledger.path) as db:
+        db.execute('UPDATE quota SET used=400')
+    diagnostics = {}
+    collect(client, store, GROUPS, corridor_id='c', timezone_name='Europe/Moscow', allow_partial_threads=True, diagnostics=diagnostics)
+    assert store.read()['journeys'] == prior['journeys']
+    assert store.read()['observations'][0].linked_journey_id == prior['observations'][0].linked_journey_id
+    assert diagnostics['pending_threads'] == 1
+
+
+def test_zero_limit_disables_pending(tmp_path):
+    _, client, store = setup(tmp_path)
+    diagnostics = {}
+    collect(client, store, GROUPS, corridor_id='c', timezone_name='Europe/Moscow', thread_limit=0, station_only=True, diagnostics=diagnostics)
+    assert diagnostics['pending_threads'] == 0
+
+
+@pytest.mark.parametrize('thread_limit', [0, 100])
+def test_reordered_observations_preserve_strong_identity_without_quota(tmp_path, thread_limit):
+    import json
+    import sqlite3
+    ledger, client, store = setup(tmp_path)
+    db_store = store
+    store = store.scoped('c', '2026-11-27')
+    run(client, store)
+    before = store.read()
+    with db_store.connect() as db:
+        rows = db.execute('SELECT cache_key, payload FROM response_cache').fetchall()
+        for key, payload in rows:
+            value = json.loads(payload)
+            if isinstance(value, dict) and 'schedule' in value:
+                original = value['schedule'][0]
+                other = {'departure': '2026-11-27 22:00:00', 'arrival': None,
+                         'thread': {'uid': 'other', 'number': '2', 'transport_type': 'suburban'}}
+                value['schedule'] = [other, original]
+                value['pagination']['total'] = 2
+                db.execute('UPDATE response_cache SET payload=? WHERE cache_key=?', (json.dumps(value), key))
+            elif isinstance(value, dict) and 'stops' in value:
+                db.execute('DELETE FROM response_cache WHERE cache_key=?', (key,))
+            elif isinstance(value, list):
+                db.execute('DELETE FROM response_cache WHERE cache_key=?', (key,))
+    with sqlite3.connect(ledger.path) as db:
+        db.execute('UPDATE quota SET used=400')
+    collect(client, store, GROUPS, corridor_id='c', timezone_name='Europe/Moscow', thread_limit=thread_limit, allow_partial_threads=True)
+    after = store.read()
+    assert after['journeys'] == before['journeys']
+    assert next(o for o in after['observations'] if o.train_number == '1').linked_journey_id == before['journeys'][0].id
+    assert after['journey_received_at'] == before['journey_received_at']

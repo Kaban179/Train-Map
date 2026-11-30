@@ -42,7 +42,7 @@ class ProbeClient:
                     if response.status_code == 429:
                         until = _retry_after(response.headers.get("Retry-After"))
                         self.ledger.block_until(until)
-                        raise ProbeError("rate limited; durable backoff recorded")
+                        raise ProbeError("rate limited; durable backoff recorded", status_code=429)
                     if response.status_code != 200:
                         if response.status_code in (401, 403):
                             self.ledger.block_until(datetime.max.replace(tzinfo=timezone.utc))

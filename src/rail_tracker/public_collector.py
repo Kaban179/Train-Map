@@ -24,17 +24,17 @@ class ProductionLedger:
 
 
 def collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
-            approved_aliases=None, now=None, geometry_catalog=None, thread_limit=100, allow_partial_threads=False):
+            approved_aliases=None, now=None, geometry_catalog=None, thread_limit=100, allow_partial_threads=False, diagnostics=None, station_only=False):
     try:
         return _collect(client, store, groups, corridor_id=corridor_id, timezone_name=timezone_name,
-                        approved_aliases=approved_aliases, now=now, geometry_catalog=geometry_catalog, thread_limit=thread_limit, allow_partial_threads=allow_partial_threads)
+                        approved_aliases=approved_aliases, now=now, geometry_catalog=geometry_catalog, thread_limit=thread_limit, allow_partial_threads=allow_partial_threads, diagnostics=diagnostics, station_only=station_only)
     except Exception:
         store.record_failure(now or datetime.now(timezone.utc))
         raise
 
 
 def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
-            approved_aliases=None, now=None, geometry_catalog=None, thread_limit=100, allow_partial_threads=False):
+            approved_aliases=None, now=None, geometry_catalog=None, thread_limit=100, allow_partial_threads=False, diagnostics=None, station_only=False):
     """Fetch all declared groups and dated threads before publishing anything.
 
     Groups are explicit station/date/category/event dictionaries. A group is not
@@ -148,10 +148,10 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
     previous = store.read()
     prior_aliases = previous['aliases'] if previous else {}
     results = {}
+    near_targets = {(uid, day) for o, uid, day, _ in observations
+                    if abs((o[o['query_event'] + '_utc'] - receipt).total_seconds()) <= 7200}
     def priority(target):
-        relevant = [(o, t) for o, uid, day, t in observations if (uid, day) == target]
-        near = any(abs((o[o['query_event'] + '_utc'] - receipt).total_seconds()) <= 7200 for o, _ in relevant)
-        return (not near, target)
+        return (target not in near_targets, target)
     matches = {}
     binding_allowed = {}
     vetoed = set()
@@ -167,6 +167,14 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
         selected = [tuple(item) for item in saved_plan[1]]
         if len(selected) > thread_limit or len(set(selected)) != len(selected) or not set(selected) <= threads:
             raise ProbeError('invalid cached selection')
+    pending = 0
+    stop_reason = None
+    unavailable = set()
+    for uid, day in threads - set(selected):
+        params = {'uid': uid, 'date': day, 'format': 'json'}
+        negative = store.cache_get(make_cache_key('thread-not-found-v1', params), receipt, 3600)
+        if negative is None or negative[1] != {'status': 404}:
+            unavailable.add((uid, day))
     for uid, day in selected:
         params = {'uid': uid, 'date': day, 'format': 'json'}
         negative_key = make_cache_key('thread-not-found-v1', params)
@@ -176,16 +184,31 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
             rejected += 1
             continue
         cached = store.cache_get(make_cache_key('thread', params), receipt, 172800)
+        if station_only and cached is None:
+            pending += 1
+            unavailable.add((uid, day))
+            continue
         quota = client.ledger.ledger.snapshot()
         if cached is None and (quota['used'] >= min(400, quota.get('approved_ceiling', 400)) or quota.get('blocked')):
+            pending += 1
+            unavailable.add((uid, day))
+            stop_reason = stop_reason or 'quota'
             continue
         try:
             response, cache_key, _ = request('thread', params)
         except QuotaError:
             if not allow_partial_threads:
                 raise
-            break
+            pending += 1
+            unavailable.add((uid, day))
+            stop_reason = 'quota'
+            continue
         except ProbeError as exc:
+            if allow_partial_threads and exc.status_code == 429:
+                pending += 1
+                unavailable.add((uid, day))
+                stop_reason = 'rate_limited'
+                continue
             if exc.status_code != 404:
                 raise
             store.cache_put(negative_key, receipt, {'status': 404})
@@ -247,9 +270,33 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
         if old and uid not in old and not (isinstance(approval, dict) and uid in approval.get('uids', []) and isinstance(approval.get('evidence'), str) and approval['evidence'].strip()):
             raise ProbeError('unreviewed UID change')
         results[identity] = item
+    preserved = {}
+    if previous:
+        fields = ('station_id', 'train_number', 'category', 'arrival_utc', 'departure_utc', 'query_event')
+        old_index = {}
+        for old in previous.get('observations', []):
+            if old.linked_journey_id:
+                key = (old.query_date.isoformat(), *(getattr(old, field) for field in fields))
+                old_index.setdefault(key, set()).add(old.linked_journey_id)
+        old_journeys = {j.id: j for j in previous.get('journeys', [])}
+        for obs, uid, day, _ in observations:
+            key = (day, *(obs[field] for field in fields))
+            identities = {identity for identity in old_index.get(key, ())
+                          if uid in prior_aliases.get(identity, [])}
+            identity = next(iter(identities)) if len(identities) == 1 else None
+            if ((uid, day) in unavailable and identity in old_journeys
+                    and uid in prior_aliases.get(identity, []) and identity not in conflicted and identity not in results
+                    and obs['id'] not in vetoed and not matches.get(obs['id'])):
+                journey = old_journeys[identity]
+                candidates = [stop for stop in journey.stops if stop.station_id == obs['station_id']
+                              and all(obs[k] is None or obs[k] == getattr(stop, k) for k in ('arrival_utc', 'departure_utc'))]
+                if len(candidates) == 1 and journey.train_number == obs['train_number'] and journey.category == obs['category']:
+                    preserved[identity] = journey
+                    matches[obs['id']] = {identity}
     aliases = {identity: sorted(set(prior_aliases.get(identity, []) + [item.uid_alias]))
                for identity, item in results.items()}
-    journeys = [geometry_catalog.bind_journey(item.journey) if geometry_catalog and binding_allowed[identity] else item.journey for identity, item in results.items()]
+    aliases.update({identity: prior_aliases[identity] for identity in preserved if identity not in aliases})
+    journeys = list(preserved.values()) + [geometry_catalog.bind_journey(item.journey) if geometry_catalog and binding_allowed[identity] else item.journey for identity, item in results.items()]
     for obs, _, _, _ in observations:
         candidates = matches.get(obs['id'], set())
         if len(candidates) == 1 and obs['id'] not in vetoed and not candidates.intersection(conflicted):
@@ -260,6 +307,12 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
         identity = obs['linked_journey_id']
         if identity is not None:
             journey_receipts[identity] = min(journey_receipts.get(identity, obs['received_at']), obs['received_at'])
-    return store.publish(journeys, min(schedule_times, default=receipt), 'partial', observations=[o for o, _, _, _ in observations], rejected_threads_count=rejected, journey_receipts=journey_receipts,
-                         cancelled=[identity for identity, item in results.items() if item.cancelled], aliases=aliases,
+    for identity in preserved:
+        journey_receipts[identity] = previous.get('journey_received_at', {}).get(identity, previous['received_at'])
+    revision = store.publish(journeys, min(schedule_times, default=receipt), 'partial', observations=[o for o, _, _, _ in observations], rejected_threads_count=rejected, journey_receipts=journey_receipts,
+                         cancelled=sorted({identity for identity, item in results.items() if item.cancelled} | (set(previous.get('cancelled', [])) & set(preserved) if previous else set())), aliases=aliases,
                          source_refreshed=bool(fetched))
+
+    if diagnostics is not None:
+        diagnostics.update(pending_threads=pending, stop_reason=stop_reason)
+    return revision

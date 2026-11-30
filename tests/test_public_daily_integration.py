@@ -29,7 +29,8 @@ def test_preloaded_day_is_not_repeated_at_midnight(tmp_path):
     now, ledger, store, client, corridor, calls = setup(tmp_path)
     today = now.replace(hour=12, minute=0, second=0, microsecond=0)
     result = run_once(tmp_path / 'state', client, store, [corridor], lambda c: None, now=today)
-    assert [r['status'] for r in result] == ['published', 'published']
+    assert [r['stage'] for r in result] == ['stations', 'stations', 'threads', 'threads']
+    assert all(r['status'] == 'published' for r in result)
     count = len(calls)
     result = run_once(tmp_path / 'state', client, store, [corridor], lambda c: None, now=today.replace(hour=0) + timedelta(days=1))
     assert all(r['day'] != (today.date() + timedelta(days=1)).isoformat() for r in result)
@@ -163,3 +164,39 @@ def test_legacy_multiple_query_days_keep_original_age_after_gap(tmp_path):
         assert {o.query_date for o in scope['observations']} == {query_day}
         assert len(scope['journeys']) == 1
     assert all(s['checked_at'] == now for s in store.read()['scopes'])
+
+
+def test_rate_limit_is_durable_and_status_is_safe(tmp_path):
+    import sqlite3
+    now, ledger, store, client, corridor, calls = setup(tmp_path)
+    def limited(request):
+        calls.append('limited')
+        return httpx.Response(429, headers={'Retry-After': '3600'})
+    client.transport = httpx.MockTransport(limited)
+    state = tmp_path / 'state'
+    result = run_once(state, client, store, [corridor], lambda c: None, now=now)
+    assert result[0]['reason'] == 'rate_limited'
+    with sqlite3.connect(state) as db:
+        stage, reason, retry = db.execute('SELECT stage, reason, next_attempt FROM slice_progress LIMIT 1').fetchone()
+    assert (stage, reason) == ('stations', 'rate_limited')
+    assert datetime.fromisoformat(retry) > now
+    count = len(calls)
+    run_once(state, client, store, [corridor], lambda c: None, now=now + timedelta(minutes=5))
+    assert len(calls) == count
+
+
+def test_cli_status_reports_durable_safe_progress(tmp_path):
+    import json
+    import subprocess
+    import sys
+    from pathlib import Path
+    now, ledger, store, client, corridor, calls = setup(tmp_path, used=400)
+    state = tmp_path / 'state'
+    run_once(state, client, store, [corridor], lambda c: None, now=now)
+    script = Path(__file__).resolve().parents[1] / 'tools' / 'refresh_public.py'
+    result = subprocess.run([sys.executable, str(script), '--status', '--ledger', ledger.path, '--state', str(state)], capture_output=True, text=True, check=True)
+    status = json.loads(result.stdout)
+    assert status['progress'][0]['stage'] == 'stations'
+    assert status['progress'][0]['reason'] == 'quota'
+    assert status['progress'][0]['next_attempt']
+    assert 'test' not in result.stdout

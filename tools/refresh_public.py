@@ -36,7 +36,9 @@ def main():
         quota = RollingQuotaLedger(args.ledger).snapshot()
         with sqlite3.connect(args.state.resolve().as_uri() + '?mode=ro', uri=True) as db:
             rows = db.execute('SELECT corridor, day, attempted, succeeded FROM slices ORDER BY corridor, day').fetchall()
-        print(json.dumps({'quota': quota, 'slices': [dict(corridor=r[0], day=r[1], attempted=r[2], succeeded=bool(r[3])) for r in rows]}))
+            exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='slice_progress'").fetchone()
+            progress = db.execute('SELECT corridor, day, stage, reason, next_attempt FROM slice_progress ORDER BY corridor, day').fetchall() if exists else []
+        print(json.dumps({'quota': quota, 'slices': [dict(corridor=r[0], day=r[1], attempted=r[2], succeeded=bool(r[3])) for r in rows], 'progress': [dict(corridor=r[0], day=r[1], stage=r[2], reason=r[3], next_attempt=r[4]) for r in progress]}))
         return 0
     if args.interval_seconds < 60:
         parser.error('interval must be at least 60 seconds')
@@ -51,7 +53,8 @@ def main():
         parser.error('execution requires ledger, store and state')
     if not args.ledger.is_file():
         parser.error('pre-initialized verified quota ledger required')
-    if len({p.resolve() for p in (args.ledger, args.store, args.state)}) != 3:
+    lock_path = Path(str(args.state) + '.lock')
+    if len({p.resolve() for p in (args.ledger, args.store, args.state, lock_path)}) != 4:
         parser.error('ledger, store and state must be separate files')
     if args.ledger.resolve() == (ROOT / 'data/stage2/quota.sqlite').resolve():
         parser.error('separate production ledger required')

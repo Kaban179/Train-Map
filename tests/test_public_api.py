@@ -180,3 +180,50 @@ def test_reference_catalog_collector_to_default_api(tmp_path, monkeypatch):
             assert len(observations['observations']) == 2
             assert observations['unresolved_count'] == 1
     asyncio.run(run())
+
+
+def test_metadata_endpoints_and_repeated_pages_avoid_payload_reads(tmp_path, monkeypatch):
+    store = PublicStore(tmp_path / 'cache.db')
+    now = datetime.now(timezone.utc)
+    def journey(i):
+        return dict(id=i, corridor_id='c', service_date='2026-01-01', origin_timezone='UTC', train_number='1', category='train', schedule_revision='r', geometry_id=None, geometry_version=None, stops=[])
+    store.scoped('c', '2026-01-01').publish([journey('a'), journey('b')], now)
+    calls = []
+    original = store.read
+    def counted(*args):
+        calls.append(args)
+        return original(*args)
+    monkeypatch.setattr(store, 'read', counted)
+    app = create_app(store)
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test') as client:
+            await client.get('/api/v1/public/corridors')
+            await client.get('/api/v1/public/geometries/missing', params={'version': 'v'})
+            assert calls == []
+            first = await client.get('/api/v1/public/journeys', params={'corridor_id': 'c', 'limit': 1})
+            cursor = first.json()['next_cursor']
+            await client.get('/api/v1/public/journeys', params={'corridor_id': 'c', 'cursor': cursor})
+            assert calls == [('c',)]
+            await client.get('/api/v1/public/status')
+            await client.get('/api/v1/public/status')
+            assert calls == [('c',)]
+            store.scoped('c', '2026-01-01').publish([journey('a')], now)
+            assert (await client.get('/api/v1/public/journeys', params={'corridor_id': 'c', 'cursor': cursor})).status_code == 409
+    asyncio.run(run())
+
+
+def test_configured_corridors_hide_disabled_snapshot_data(tmp_path):
+    store = PublicStore(tmp_path / 'disabled.db')
+    now = datetime.now(timezone.utc)
+    def journey(c):
+        return dict(id=c, corridor_id=c, service_date='2026-01-01', origin_timezone='UTC', train_number='1', category='train', schedule_revision='r', geometry_id=None, geometry_version=None, stops=[])
+    for c in ('a', 'b'):
+        store.scoped(c, '2026-01-01').publish([journey(c)], now)
+    app = create_app(store, corridors=[dict(id='a', name='A', station_ids=[], coverage_version='v')])
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test') as client:
+            assert (await client.get('/api/v1/public/journeys', params={'corridor_id': 'b'})).json()['journeys'] == []
+            assert (await client.get('/api/v1/public/journeys/b')).status_code == 404
+            coverage = (await client.get('/api/v1/public/status')).json()['coverage']
+            assert {x['corridor_id'] for x in coverage} == {'a'}
+    asyncio.run(run())

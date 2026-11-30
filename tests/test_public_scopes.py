@@ -58,3 +58,41 @@ def test_cursor_rejected_when_failed_scope_changes(tmp_path):
             response = await client.get('/api/v1/public/positions', params={'corridor_id': 'a', 'limit': 1, 'cursor': cursor})
             assert response.status_code == 409
     asyncio.run(check())
+
+
+def test_same_observation_id_across_corridors_and_prune(tmp_path):
+    store = PublicStore(tmp_path / 'shared.sqlite')
+    now = datetime.now(timezone.utc)
+    day = now.date().isoformat()
+    def observation(corridor):
+        return dict(id='shared', corridor_id=corridor, source='yandex', train_number='1', category='train', station_id='station', arrival_utc=None, departure_utc=now, query_date=day, query_event='departure', received_at=now, linked_journey_id=None, missing_reason='unresolved_match')
+    for corridor in ('a', 'b'):
+        store.scoped(corridor, day).publish([], now, observations=[observation(corridor)])
+    assert {o.corridor_id for o in store.read()['observations']} == {'a', 'b'}
+    store.scoped('b', day).record_failure(now)
+    store.prune_disabled({'a'})
+    assert {o.corridor_id for o in store.read()['observations']} == {'a'}
+    with store.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM public_scope_state WHERE corridor='b'").fetchone()[0] == 0
+
+
+def test_prune_disabled_migrates_legacy_without_losing_active_metadata(tmp_path):
+    store = PublicStore(tmp_path / 'legacy.sqlite')
+    now = datetime.now(timezone.utc)
+    day = now.date().isoformat()
+    def journey(c):
+        return dict(id=c, corridor_id=c, service_date=day, origin_timezone='UTC', train_number='1', category='train', schedule_revision='r', geometry_id=None, geometry_version=None, stops=[])
+    store.publish([journey('a'), journey('b')], now, cancelled=['a', 'b'], aliases={'a': ['A'], 'b': ['B']}, journey_receipts={'a': now, 'b': now})
+    store.prune_disabled({'a'})
+    result = store.read()
+    assert [j.id for j in result['journeys']] == ['a']
+    assert result['cancelled'] == ['a'] and result['aliases'] == {'a': ['A']}
+    assert result['received_at'] == now
+    with store.connect() as db:
+        payload = __import__('json').loads(db.execute('SELECT payload FROM snapshots').fetchone()[0])
+        assert set(payload['journey_receipts']) == {'a'}
+        assert db.execute('SELECT count(*) FROM snapshots').fetchone()[0] == 1
+    store.prune_disabled(set())
+    assert store.read() is None
+    with store.connect() as db:
+        assert db.execute('SELECT count(*) FROM snapshots').fetchone()[0] == 0

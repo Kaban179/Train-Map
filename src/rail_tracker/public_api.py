@@ -7,6 +7,8 @@ import json as _json
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from uuid import uuid4
+from collections import OrderedDict
+from threading import Lock
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.exceptions import RequestValidationError
@@ -38,20 +40,83 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
         catalog = CorridorCatalog(load_corridors(os.environ.get('RAIL_PUBLIC_CONFIG', DEFAULT_CONFIG)))
     configured_corridors = [Corridor.model_validate(c) for c in (default_corridors() if corridors is None else corridors)]
 
+    active_ids = {c.id for c in configured_corridors} if store is None or corridors is not None else None
+    public_store = store
+
+    def get_store():
+        nonlocal public_store
+        if public_store is None:
+            public_store = PublicStore(os.environ.get('RAIL_PUBLIC_DB', 'public.sqlite3'))
+        return public_store
+
+    snapshots = OrderedDict()
+    cache_lock = Lock()
+
     @app.middleware('http')
     async def no_cache(request, call_next):
         response = await call_next(request)
         response.headers['Cache-Control'] = 'no-store'
         return response
 
-    def read():
+    def metadata():
         try:
-            data = (store or PublicStore(os.environ.get('RAIL_PUBLIC_DB', 'public.sqlite3'))).read()
+            signature = get_store().signature()
+        except Exception:
+            raise HTTPException(503) from None
+        if not signature[0] and not signature[1] and not signature[3]:
+            raise HTTPException(503)
+        return signature
+
+    def read(corridor=None):
+        try:
+            if isinstance(get_store(), PublicStore):
+                while True:
+                    signature = metadata()
+                    key = (signature, corridor)
+                    with cache_lock:
+                        cached = snapshots.get(key)
+                        if cached is not None:
+                            snapshots.move_to_end(key)
+                    if cached is not None:
+                        data = cached
+                        break
+                    data = public_store.read(corridor)
+                    if signature != metadata():
+                        continue
+                    if data is not None:
+                        import hashlib
+                        data['revision'] = hashlib.sha256(repr(signature).encode()).hexdigest()
+                        with cache_lock:
+                            snapshots[key] = data
+                            snapshots.move_to_end(key)
+                            while len(snapshots) > 64:
+                                snapshots.popitem(last=False)
+                    break
+            else:
+                data = public_store.read()
+        except HTTPException:
+            raise
         except Exception:
             raise HTTPException(503) from None
         if data is None:
             raise HTTPException(503)
+        data = dict(data)
+        if active_ids is not None:
+            data['journeys'] = [j for j in data['journeys'] if j.corridor_id in active_ids]
+            data['observations'] = [o for o in data['observations'] if o.corridor_id in active_ids]
+            if 'scopes' in data:
+                data['scopes'] = [x for x in data['scopes'] if x['corridor_id'] in active_ids]
+            if 'scope_failures' in data:
+                data['scope_failures'] = [x for x in data['scope_failures'] if x[0] in active_ids]
+                data['failure_reason'] = data.get('legacy_failure') or ('source_unavailable' if data['scope_failures'] else None)
         return data
+
+    def light():
+        if not isinstance(get_store(), PublicStore):
+            return read()
+        import hashlib
+        signature = metadata()
+        return {'revision': hashlib.sha256(repr(signature).encode()).hexdigest(), 'failure_reason': (signature[2][1] if signature[2] else None) or ('source_unavailable' if signature[3] else None)}
 
     def error(status, code, message):
         return JSONResponse(status_code=status, content={'code': code, 'message': message, 'request_id': uuid4().hex})
@@ -98,21 +163,21 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
 
     @app.get('/api/v1/public/corridors', response_model=CorridorsResponse)
     def corridors(limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
-        s = read()
+        s = light()
         items = sorted(configured_corridors, key=lambda c: c.id)
         items, cursor = page(items, s, 'corridors', None, limit, cursor)
         return dict(corridors=items, next_cursor=cursor)
 
     @app.get('/api/v1/public/journeys', response_model=JourneysResponse)
     def journeys(corridor_id: str = Query(..., min_length=1, max_length=256), limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
-        s = read()
+        s = read(corridor_id)
         items = sorted((j for j in s['journeys'] if j.corridor_id == corridor_id), key=lambda j: j.id)
         items, cursor = page(items, s, 'journeys', corridor_id, limit, cursor)
         return dict(journeys=items, next_cursor=cursor)
 
     @app.get('/api/v1/public/schedule-observations', response_model=ScheduleObservationsResponse)
     def schedule_observations(corridor_id: str = Query(..., min_length=1, max_length=256), limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
-        s = read()
+        s = read(corridor_id)
         items = sorted((o for o in s['observations'] if o.corridor_id == corridor_id), key=lambda o: o.id)
         unresolved = sum(o.linked_journey_id is None for o in items)
         items, cursor = page(items, s, 'schedule_observations', corridor_id, limit, cursor)
@@ -126,7 +191,7 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
 
     @app.get('/api/v1/public/positions', response_model=PublicPositionsResponse)
     def positions(corridor_id: str = Query(..., min_length=1, max_length=256), at: AwareDatetime | None = None, limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
-        s = read()
+        s = read(corridor_id)
         if at is None and cursor:
             try:
                 at = datetime.fromisoformat(decode(cursor)['at'])
@@ -139,15 +204,28 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
 
     @app.get('/api/v1/public/geometries/{geometry_id}', response_model=RouteGeometry)
     def geometry(geometry_id: str, version: str = Query(..., min_length=1, max_length=256)):
-        read()
+        light()
         item = catalog.get(geometry_id, version)
         if item is None: raise HTTPException(404)
         return item
 
     @app.get('/api/v1/public/status', response_model=StatusResponse)
     def status():
-        s = read()
-        coverage = [dict(corridor_id=x['corridor_id'], state='partial' if x['coverage'] == 'complete' else x['coverage'], explanation='Coverage is limited to the loaded snapshot', exclusions=['Transit without station stops is not guaranteed'], categories=sorted({j.category for j in s['journeys'] if j.corridor_id == x['corridor_id']} | {o.category for o in s['observations'] if o.corridor_id == x['corridor_id']}), service_date=x['service_date'], checked_at=x['checked_at']) for x in s.get('scopes', [dict(corridor_id=c, service_date=d, checked_at=s['received_at'], coverage=s['coverage']) for c, d in sorted({(j.corridor_id, j.service_date) for j in s['journeys']} | {(o.corridor_id, o.query_date) for o in s['observations']})])]
+        s = public_store.status_metadata() if isinstance(get_store(), PublicStore) else None
+        if s is None:
+            s = read()
+        elif active_ids is not None:
+            s['scopes'] = [x for x in s['scopes'] if x['corridor_id'] in active_ids]
+            s['scope_failures'] = [x for x in s['scope_failures'] if x[0] in active_ids]
+            s['failure_reason'] = s.get('legacy_failure') or ('source_unavailable' if s['scope_failures'] else None)
+            if s['scopes']:
+                s['received_at'] = max(x['checked_at'] for x in s['scopes'])
+            elif s['scope_failures']:
+                s['no_success'] = True
+                s['received_at'] = datetime.fromisoformat(max(x[2] for x in s['scope_failures']))
+            else:
+                raise HTTPException(503)
+        coverage = [dict(corridor_id=x['corridor_id'], state='partial' if x['coverage'] == 'complete' else x['coverage'], explanation='Coverage is limited to the loaded snapshot', exclusions=['Transit without station stops is not guaranteed'], categories=sorted(s['categories'].get(x['corridor_id'], set()) if 'categories' in s else {j.category for j in s['journeys'] if j.corridor_id == x['corridor_id']} | {o.category for o in s['observations'] if o.corridor_id == x['corridor_id']}), service_date=x['service_date'], checked_at=x['checked_at']) for x in (s['scopes'] if 'scopes' in s else [dict(corridor_id=c, service_date=d, checked_at=s['received_at'], coverage=s['coverage']) for c, d in sorted({(j.corridor_id, j.service_date) for j in s['journeys']} | {(o.corridor_id, o.query_date) for o in s['observations']})])]
         present = {(x['corridor_id'], str(x['service_date'])) for x in coverage}
         for corridor, day, attempted in s.get('scope_failures', []):
             if (corridor, day) not in present:

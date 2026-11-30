@@ -12,7 +12,7 @@ class PublicStore:
         self.path = str(path)
         with self.connect() as db:
             tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
-            if tables - {'snapshots', 'current_snapshot', 'public_store_marker', 'source_state', 'response_cache', 'snapshot_scopes', 'public_scope_state'}:
+            if tables - {'snapshots', 'current_snapshot', 'public_store_marker', 'source_state', 'response_cache', 'snapshot_scopes', 'public_scope_state', 'snapshot_categories'}:
                 raise ValueError('database is not an isolated public store')
             if tables and 'public_store_marker' not in tables:
                 raise ValueError('unmarked database is not a public store')
@@ -28,8 +28,15 @@ class PublicStore:
                 CREATE TABLE IF NOT EXISTS source_state (singleton INTEGER PRIMARY KEY CHECK(singleton=1), last_attempt TEXT, failure TEXT);
                 CREATE TABLE IF NOT EXISTS response_cache (cache_key TEXT PRIMARY KEY, received_at TEXT NOT NULL, payload TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS public_scope_state (corridor TEXT NOT NULL, day TEXT NOT NULL, last_attempt TEXT NOT NULL, failure TEXT, PRIMARY KEY(corridor, day));
+                CREATE TABLE IF NOT EXISTS snapshot_categories (revision TEXT PRIMARY KEY, categories TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS snapshot_scopes (corridor TEXT NOT NULL, day TEXT NOT NULL, revision TEXT NOT NULL, PRIMARY KEY(corridor, day));
             ''')
+            # Upgrade pre-index public stores once; subsequent status reads only metadata.
+            missing = db.execute('SELECT s.revision, s.payload FROM snapshots s LEFT JOIN snapshot_categories m ON m.revision=s.revision WHERE m.revision IS NULL').fetchall()
+            for revision, encoded in missing:
+                payload = json.loads(encoded)
+                categories = sorted({j['category'] for j in payload.get('journeys', [])} | {o['category'] for o in payload.get('observations', [])})
+                db.execute('INSERT OR IGNORE INTO snapshot_categories VALUES (?, ?)', (revision, json.dumps(categories)))
 
     def connect(self):
         return sqlite3.connect(self.path, timeout=30)
@@ -64,6 +71,8 @@ class PublicStore:
             db.execute('BEGIN IMMEDIATE')
             db.execute('INSERT OR IGNORE INTO snapshots VALUES (?, ?, ?, ?)',
                        (revision, receipt, coverage, payload))
+            categories = sorted({j.category for j in parsed} | {o.category for o in observed})
+            db.execute('INSERT OR IGNORE INTO snapshot_categories VALUES (?, ?)', (revision, json.dumps(categories)))
             if scope is None:
                 db.execute('INSERT INTO current_snapshot VALUES (1, ?) ON CONFLICT(singleton) DO UPDATE SET revision=excluded.revision', (revision,))
             else:
@@ -116,6 +125,8 @@ class PublicStore:
                 encoded = json.dumps(part, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
                 revision = hashlib.sha256((encoded + '\n' + original[0] + '\n' + original[1]).encode()).hexdigest()
                 db.execute('INSERT OR IGNORE INTO snapshots VALUES (?, ?, ?, ?)', (revision, original[0], original[1], encoded))
+                categories = sorted({j['category'] for j in part['journeys']} | {o['category'] for o in obs})
+                db.execute('INSERT OR IGNORE INTO snapshot_categories VALUES (?, ?)', (revision, json.dumps(categories)))
                 db.execute('INSERT OR IGNORE INTO snapshot_scopes VALUES (?, ?, ?)', (corridor, day, revision))
             db.execute('DELETE FROM current_snapshot WHERE singleton=1')
 
@@ -127,15 +138,82 @@ class PublicStore:
             db.execute('DELETE FROM snapshot_scopes WHERE corridor=? AND day<?', (corridor, str(oldest_day)))
             db.execute('DELETE FROM public_scope_state WHERE corridor=? AND day<?', (corridor, str(oldest_day)))
             db.execute('DELETE FROM snapshots WHERE revision NOT IN (SELECT revision FROM snapshot_scopes UNION SELECT revision FROM current_snapshot)')
+            db.execute('DELETE FROM snapshot_categories WHERE revision NOT IN (SELECT revision FROM snapshots)')
             db.execute('DELETE FROM response_cache WHERE received_at<?', ((at - timedelta(hours=48)).isoformat(),))
 
-    def read(self):
+    def prune_disabled(self, enabled_corridors):
+        enabled = set(enabled_corridors)
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT s.revision, s.received_at, s.coverage, s.payload FROM snapshots s JOIN current_snapshot c ON c.revision=s.revision WHERE c.singleton=1').fetchone()
+            if row:
+                payload = json.loads(row[3])
+                journeys = payload.get('journeys', [])
+                observations = payload.get('observations', [])
+                kept_journeys = [j for j in journeys if j['corridor_id'] in enabled]
+                kept_observations = [o for o in observations if o['corridor_id'] in enabled]
+                if len(kept_journeys) != len(journeys) or len(kept_observations) != len(observations):
+                    if not kept_journeys and not kept_observations:
+                        db.execute('DELETE FROM current_snapshot WHERE singleton=1')
+                    else:
+                        ids = {j['id'] for j in kept_journeys}
+                        for observation in kept_observations:
+                            if observation.get('linked_journey_id') is not None and observation['linked_journey_id'] not in ids:
+                                observation['linked_journey_id'] = None
+                                observation['missing_reason'] = 'unresolved_match'
+                        payload['journeys'] = kept_journeys
+                        payload['observations'] = kept_observations
+                        payload['cancelled'] = [i for i in payload.get('cancelled', []) if i in ids]
+                        payload['aliases'] = {k: v for k, v in payload.get('aliases', {}).items() if k in ids}
+                        payload['journey_receipts'] = {k: v for k, v in payload.get('journey_receipts', {}).items() if k in ids}
+                        payload['rejected_threads_count'] = 0
+                        encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+                        revision = hashlib.sha256((encoded + '\n' + row[1] + '\n' + row[2]).encode()).hexdigest()
+                        db.execute('INSERT OR IGNORE INTO snapshots VALUES (?, ?, ?, ?)', (revision, row[1], row[2], encoded))
+                        categories = sorted({j['category'] for j in kept_journeys} | {o['category'] for o in kept_observations})
+                        db.execute('INSERT OR IGNORE INTO snapshot_categories VALUES (?, ?)', (revision, json.dumps(categories)))
+                        db.execute('UPDATE current_snapshot SET revision=? WHERE singleton=1', (revision,))
+            for table in ('snapshot_scopes', 'public_scope_state'):
+                for (corridor,) in db.execute(f'SELECT DISTINCT corridor FROM {table}').fetchall():
+                    if corridor not in enabled:
+                        db.execute(f'DELETE FROM {table} WHERE corridor=?', (corridor,))
+            db.execute('DELETE FROM snapshots WHERE revision NOT IN (SELECT revision FROM snapshot_scopes UNION SELECT revision FROM current_snapshot)')
+            db.execute('DELETE FROM snapshot_categories WHERE revision NOT IN (SELECT revision FROM snapshots)')
+
+    def status_metadata(self):
         with self.connect() as db:
             db.execute('BEGIN')
-            scoped = db.execute('SELECT s.revision, s.received_at, s.coverage, s.payload, c.corridor, c.day FROM snapshots s JOIN snapshot_scopes c ON c.revision=s.revision ORDER BY s.received_at, c.corridor, c.day').fetchall()
+            rows = db.execute('SELECT c.corridor, c.day, s.received_at, s.coverage, m.categories FROM snapshot_scopes c JOIN snapshots s ON s.revision=c.revision LEFT JOIN snapshot_categories m ON m.revision=s.revision').fetchall()
+            state = db.execute('SELECT failure FROM source_state WHERE singleton=1').fetchone()
+            failures = db.execute('SELECT corridor, day, last_attempt FROM public_scope_state WHERE failure IS NOT NULL').fetchall()
+        if not rows or any(row[4] is None for row in rows):
+            return None
+        categories = {}
+        for corridor, day, receipt, coverage, encoded in rows:
+            categories.setdefault(corridor, set()).update(json.loads(encoded))
+        return {'received_at': max(datetime.fromisoformat(row[2]) for row in rows),
+                'coverage': 'partial', 'scopes': [dict(corridor_id=r[0], service_date=r[1], checked_at=datetime.fromisoformat(r[2]), coverage=r[3]) for r in rows],
+                'categories': categories, 'scope_failures': failures,
+                'failure_reason': (state[0] if state else None) or ('source_unavailable' if failures else None),
+                'legacy_failure': state[0] if state else None}
+
+    def signature(self):
+        """Read only revision and failure metadata, without loading snapshot payloads."""
+        with self.connect() as db:
+            scopes = db.execute('SELECT corridor, day, revision FROM snapshot_scopes ORDER BY corridor, day').fetchall()
+            current = db.execute('SELECT revision FROM current_snapshot WHERE singleton=1').fetchone()
+            state = db.execute('SELECT last_attempt, failure FROM source_state WHERE singleton=1').fetchone()
+            failures = db.execute('SELECT corridor, day, last_attempt FROM public_scope_state WHERE failure IS NOT NULL ORDER BY corridor, day').fetchall()
+        return (tuple(scopes), current, state, tuple(failures))
+
+    def read(self, corridor=None):
+        with self.connect() as db:
+            db.execute('BEGIN')
+            scoped = db.execute('SELECT s.revision, s.received_at, s.coverage, s.payload, c.corridor, c.day FROM snapshots s JOIN snapshot_scopes c ON c.revision=s.revision WHERE (? IS NULL OR c.corridor=?) ORDER BY s.received_at, c.corridor, c.day', (corridor, corridor)).fetchall()
             row = db.execute('SELECT s.revision, s.received_at, s.coverage, s.payload FROM snapshots s JOIN current_snapshot c ON c.revision=s.revision WHERE c.singleton=1').fetchone()
             state = db.execute('SELECT last_attempt, failure FROM source_state WHERE singleton=1').fetchone()
-            failures = db.execute('SELECT corridor, day, last_attempt FROM public_scope_state WHERE failure IS NOT NULL').fetchall()
+            failures = db.execute('SELECT corridor, day, last_attempt FROM public_scope_state WHERE failure IS NOT NULL AND (? IS NULL OR corridor=?)', (corridor, corridor)).fetchall()
+            other_receipt = db.execute('SELECT MAX(s.received_at) FROM snapshots s JOIN snapshot_scopes c ON c.revision=s.revision').fetchone()[0] if corridor is not None and not scoped else None
         if scoped:
             journeys, observations, aliases, cancelled, journey_received_at = {}, {}, {}, set(), {}
             rejected = 0
@@ -149,7 +227,7 @@ class PublicStore:
                     cancelled.discard(journey['id'])
                 cancelled.update(payload['cancelled'])
                 aliases.update(payload['aliases'])
-                observations.update((o['id'], o) for o in payload.get('observations', []))
+                observations.update(((o['corridor_id'], o['id']), o) for o in payload.get('observations', []))
                 rejected += payload.get('rejected_threads_count', 0)
             for obs in observations.values():
                 linked = journeys.get(obs.get('linked_journey_id'))
@@ -162,10 +240,15 @@ class PublicStore:
             digest = hashlib.sha256(json.dumps({'revisions': [x[0] for x in scoped], 'scope_failures': sorted(failures)}, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
             return {'revision': digest, 'received_at': max(datetime.fromisoformat(x[1]) for x in scoped), 'journey_received_at': journey_received_at, 'journey_failed': {k for k, v in journey_scopes.items() if v.intersection({(f[0], f[1]) for f in failures})}, 'scope_failures': failures, 'coverage': 'partial', 'scopes': [{'corridor_id': x[4], 'service_date': x[5], 'checked_at': datetime.fromisoformat(x[1]), 'coverage': x[2]} for x in scoped], 'journeys': [Journey.model_validate(j) for j in journeys.values()], 'cancelled': sorted(cancelled), 'aliases': aliases, 'observations': [ScheduleObservation.model_validate(o) for o in observations.values()], 'rejected_threads_count': rejected, 'last_event_at': None, 'failure_reason': (state[1] if state else None) or ('source_unavailable' if failures else None), 'legacy_failure': state[1] if state else None}
         if row is None:
+            if other_receipt and not failures:
+                return {'revision': '', 'received_at': datetime.fromisoformat(other_receipt), 'coverage': 'partial', 'scopes': [], 'scope_failures': [], 'journeys': [], 'observations': [], 'cancelled': [], 'aliases': {}, 'rejected_threads_count': 0, 'failure_reason': None, 'last_event_at': None}
             if not failures:
                 return None
             return {'revision': hashlib.sha256(repr(failures).encode()).hexdigest(), 'received_at': datetime.fromisoformat(max(x[2] for x in failures)), 'no_success': True, 'coverage': 'unavailable', 'scopes': [], 'scope_failures': failures, 'journeys': [], 'observations': [], 'cancelled': [], 'aliases': {}, 'rejected_threads_count': 0, 'failure_reason': 'source_unavailable', 'last_event_at': None}
         payload = json.loads(row[3])
+        if corridor is not None:
+            payload['journeys'] = [j for j in payload['journeys'] if j['corridor_id'] == corridor]
+            payload['observations'] = [o for o in payload.get('observations', []) if o['corridor_id'] == corridor]
         return {'revision': row[0], 'received_at': datetime.fromisoformat(row[1]), 'coverage': row[2],
                 'journeys': [Journey.model_validate(j) for j in payload['journeys']],
                 'cancelled': payload['cancelled'], 'aliases': payload['aliases'],
@@ -219,7 +302,7 @@ class ScopedPublicStore:
         if not row:
             return {'aliases': aliases} if aliases else None
         payload = json.loads(row[3])
-        return {'revision': row[0], 'received_at': datetime.fromisoformat(row[1]), 'coverage': row[2], 'journeys': [Journey.model_validate(j) for j in payload['journeys']], 'cancelled': payload['cancelled'], 'aliases': aliases, 'observations': [ScheduleObservation.model_validate(o) for o in payload.get('observations', [])], 'rejected_threads_count': payload.get('rejected_threads_count', 0)}
+        return {'revision': row[0], 'received_at': datetime.fromisoformat(row[1]), 'journey_received_at': {j['id']: datetime.fromisoformat(payload.get('journey_receipts', {}).get(j['id'], row[1])) for j in payload['journeys']}, 'coverage': row[2], 'journeys': [Journey.model_validate(j) for j in payload['journeys']], 'cancelled': payload['cancelled'], 'aliases': aliases, 'observations': [ScheduleObservation.model_validate(o) for o in payload.get('observations', [])], 'rejected_threads_count': payload.get('rejected_threads_count', 0)}
 
     def record_failure(self, at):
         if at.tzinfo is None or at.utcoffset() is None:

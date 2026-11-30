@@ -27,7 +27,8 @@ def test_today_for_all_before_preload_and_restart(tmp_path, monkeypatch):
     store = PublicStore(tmp_path / 'public.sqlite')
     state = tmp_path / 'state.sqlite'
     run_once(state, None, store, corridors, lambda c: None, now=now)
-    assert seen == [('moscow-klin', '2026-12-31'), ('second', '2026-12-31'), ('moscow-klin', '2027-01-01'), ('second', '2027-01-01')]
+    assert seen[:4] == [('moscow-klin', '2026-12-31'), ('second', '2026-12-31'), ('moscow-klin', '2027-01-01'), ('second', '2027-01-01')]
+    assert len(seen) == 8
     assert run_once(state, None, store, corridors, lambda c: None, now=now + timedelta(minutes=5)) == []
 
 
@@ -40,3 +41,103 @@ def test_scoped_snapshots_do_not_erase_each_other(tmp_path):
     b.publish([], now + timedelta(seconds=1))
     assert a.read() is not None and b.read() is not None
     assert store.read()['coverage'] == 'partial'
+
+
+def test_checkpoint_survives_interrupted_run(tmp_path, monkeypatch):
+    import sqlite3
+    corridor = load_corridors()[0]
+    now = datetime(2026, 12, 31, 10, tzinfo=timezone.utc)
+    calls = []
+    def interrupted(client, store, groups, **kw):
+        calls.append((store.scope[1], kw['station_only']))
+        if len(calls) == 2:
+            raise KeyboardInterrupt()
+        return 'revision'
+    monkeypatch.setattr('rail_tracker.public_scheduler.collect', interrupted)
+    store = PublicStore(tmp_path / 'public.sqlite')
+    state = tmp_path / 'state.sqlite'
+    import pytest
+    with pytest.raises(KeyboardInterrupt):
+        run_once(state, None, store, [corridor], lambda c: None, now=now)
+    with sqlite3.connect(state) as db:
+        assert db.execute('SELECT day, succeeded FROM slices').fetchall() == [('2026-12-31', 1)]
+    calls.clear()
+    monkeypatch.setattr('rail_tracker.public_scheduler.collect', lambda client, store, groups, **kw: calls.append((store.scope[1], kw['station_only'])) or 'revision')
+    run_once(state, None, store, [corridor], lambda c: None, now=now)
+    assert calls[0] == ('2027-01-01', True)
+    assert ('2026-12-31', True) not in calls
+
+
+def test_removed_corridor_progress_is_pruned(tmp_path, monkeypatch):
+    import sqlite3
+    corridor = load_corridors()[0]
+    monkeypatch.setattr('rail_tracker.public_scheduler.collect', lambda *a, **kw: 'revision')
+    store = PublicStore(tmp_path / 'public.sqlite')
+    state = tmp_path / 'state.sqlite'
+    now = datetime(2026, 12, 31, 10, tzinfo=timezone.utc)
+    run_once(state, None, store, [corridor], lambda c: None, now=now)
+    run_once(state, None, store, [], lambda c: None, now=now)
+    with sqlite3.connect(state) as db:
+        assert db.execute('SELECT count(*) FROM slices').fetchone()[0] == 0
+        assert db.execute('SELECT count(*) FROM slice_progress').fetchone()[0] == 0
+
+
+def test_pending_thread_retry_does_not_block_next_station_refresh(tmp_path, monkeypatch):
+    corridor = load_corridors()[0]
+    now = datetime(2026, 12, 31, 10, tzinfo=timezone.utc)
+    calls = []
+    def fake(client, store, groups, **kw):
+        calls.append(kw['station_only'])
+        if not kw['station_only']:
+            kw['diagnostics'].update(pending_threads=1, stop_reason='quota')
+        return 'revision'
+    monkeypatch.setattr('rail_tracker.public_scheduler.collect', fake)
+    store = PublicStore(tmp_path / 'public.sqlite')
+    state = tmp_path / 'state.sqlite'
+    run_once(state, None, store, [corridor], lambda c: None, now=now)
+    calls.clear()
+    run_once(state, None, store, [corridor], lambda c: None, now=now + timedelta(hours=24))
+    assert calls and calls[0] is True
+
+
+def test_zero_thread_limit_never_enriches(tmp_path, monkeypatch):
+    corridor = dict(load_corridors()[0], thread_limit=0)
+    calls = []
+    monkeypatch.setattr('rail_tracker.public_scheduler.collect', lambda *a, **kw: calls.append(kw['station_only']) or 'revision')
+    store = PublicStore(tmp_path / 'public.sqlite')
+    state = tmp_path / 'state.sqlite'
+    now = datetime(2026, 12, 31, 10, tzinfo=timezone.utc)
+    run_once(state, None, store, [corridor], lambda c: None, now=now)
+    run_once(state, None, store, [corridor], lambda c: None, now=now + timedelta(minutes=5))
+    assert calls == [True, True]
+
+
+def test_failed_station_does_not_starve_other_corridor_threads(tmp_path, monkeypatch):
+    base = load_corridors()[0]
+    corridors = [base, dict(base, id='other')]
+    calls = []
+    def fake(client, store, groups, **kw):
+        calls.append((kw['corridor_id'], kw['station_only']))
+        if kw['corridor_id'] == 'other' and kw['station_only']:
+            raise ValueError('invalid')
+        return 'revision'
+    monkeypatch.setattr('rail_tracker.public_scheduler.collect', fake)
+    store = PublicStore(tmp_path / 'public.sqlite')
+    run_once(tmp_path / 'state', None, store, corridors, lambda c: None, now=datetime(2026, 12, 31, 10, tzinfo=timezone.utc))
+    assert ('moscow-klin', False) in calls
+    assert max(i for i, c in enumerate(calls) if c[1]) < min(i for i, c in enumerate(calls) if not c[1])
+
+
+def test_legacy_failed_slice_respects_backoff(tmp_path, monkeypatch):
+    import sqlite3
+    corridor = load_corridors()[0]
+    now = datetime(2026, 12, 31, 10, tzinfo=timezone.utc)
+    state = tmp_path / 'state'
+    with sqlite3.connect(state) as db:
+        db.execute('CREATE TABLE slices (corridor TEXT NOT NULL, day TEXT NOT NULL, attempted TEXT NOT NULL, succeeded INTEGER NOT NULL, PRIMARY KEY(corridor, day))')
+        db.execute('INSERT INTO slices VALUES (?, ?, ?, 0)', (corridor['id'], now.date().isoformat(), now.isoformat()))
+    calls = []
+    monkeypatch.setattr('rail_tracker.public_scheduler.collect', lambda client, store, groups, **kw: calls.append((store.scope[1], kw['station_only'])) or 'revision')
+    store = PublicStore(tmp_path / 'public.sqlite')
+    run_once(state, None, store, [corridor], lambda c: None, now=now + timedelta(minutes=5))
+    assert (now.date().isoformat(), True) not in calls

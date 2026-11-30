@@ -31,44 +31,90 @@ def groups_for_date(corridor, day):
     return result
 
 
+def retry_time(client, now):
+    """Use the durable provider deadline when available, otherwise bound retries."""
+    try:
+        deadline = client.ledger.ledger.snapshot().get('next_available_at')
+        if deadline and datetime.fromisoformat(deadline) > now:
+            return deadline
+    except (AttributeError, ValueError, TypeError):
+        pass
+    return (now + timedelta(hours=1)).isoformat()
+
+
 def run_once(state_path, client, store, corridors, catalog_factory, *, now=None):
-    """Run due slices serially under a durable single-writer lock."""
+    """Refresh station slices before spending quota on thread enrichment."""
+    from .quota import QuotaError
+    from .schedule_probe import ProbeError
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError('aware time required')
     now = now.astimezone(timezone.utc)
     results = []
-    with sqlite3.connect(str(state_path), timeout=0) as db:
+    # The separate SQLite database holds the single-writer lock across checkpoints.
+    with sqlite3.connect(str(state_path) + '.lock', timeout=0) as lock, sqlite3.connect(str(state_path), timeout=0) as db:
+        lock.execute('CREATE TABLE IF NOT EXISTS writer_lock (id INTEGER PRIMARY KEY)')
+        lock.commit()
+        lock.execute('BEGIN IMMEDIATE')
         db.execute('CREATE TABLE IF NOT EXISTS slices (corridor TEXT NOT NULL, day TEXT NOT NULL, attempted TEXT NOT NULL, succeeded INTEGER NOT NULL, PRIMARY KEY(corridor, day))')
+        db.execute('CREATE TABLE IF NOT EXISTS slice_progress (corridor TEXT NOT NULL, day TEXT NOT NULL, stage TEXT NOT NULL, reason TEXT, next_attempt TEXT, PRIMARY KEY(corridor, day))')
         db.commit()
         db.execute('BEGIN IMMEDIATE')
+        enabled = {c['id'] for c in corridors}
+        store.prune_disabled(enabled)
+        for table in ('slices', 'slice_progress'):
+            for (identifier,) in db.execute(f'SELECT DISTINCT corridor FROM {table}').fetchall():
+                if identifier not in enabled:
+                    db.execute(f'DELETE FROM {table} WHERE corridor=?', (identifier,))
         tasks = []
         for corridor in corridors:
             local_day = now.astimezone(ZoneInfo(corridor['timezone'])).date()
             store.import_legacy(corridor['id'], local_day, corridor['timezone'])
             store.prune(corridor['id'], local_day - timedelta(days=1), now)
-            db.execute('DELETE FROM slices WHERE corridor=? AND day<?', (corridor['id'], (local_day - timedelta(days=1)).isoformat()))
+            for table in ('slices', 'slice_progress'):
+                db.execute(f'DELETE FROM {table} WHERE corridor=? AND day<?', (corridor['id'], (local_day - timedelta(days=1)).isoformat()))
             rows = db.execute('SELECT day, attempted, succeeded FROM slices WHERE corridor=?', (corridor['id'],)).fetchall()
             completed = {day for day, at, ok in rows if ok and timedelta(0) <= now - datetime.fromisoformat(at) < timedelta(hours=24)}
             for day in due_dates(corridor, now, completed):
-                day_str = day.isoformat()
-                previous = next(((at, ok) for d, at, ok in rows if d == day_str), None)
-                if previous and not previous[1] and timedelta(0) <= now - datetime.fromisoformat(previous[0]) < timedelta(hours=1):
-                    continue
                 tasks.append((day != local_day, corridor['id'], corridor, day))
-        failed = set()
-        for preload, corridor_id, corridor, day in sorted(tasks, key=lambda task: (task[0], task[1])):
-            if corridor_id in failed:
-                continue
+            # Previously completed slices and new station publications may need enrichment.
+            for day in (local_day, local_day + timedelta(days=1)):
+                if day.isoformat() in completed:
+                    tasks.append((2, corridor['id'], corridor, day))
+        tasks.sort(key=lambda t: (t[0], t[1]))
+        db.commit()
+        for priority, corridor_id, corridor, day in tasks:
             day_str = day.isoformat()
-            try:
-                revision = collect(client, store.scoped(corridor_id, day_str), groups_for_date(corridor, day), corridor_id=corridor_id, timezone_name=corridor['timezone'], geometry_catalog=catalog_factory(corridor), now=now, thread_limit=corridor['thread_limit'], allow_partial_threads=True)
-            except Exception:
-                db.execute('INSERT OR REPLACE INTO slices VALUES (?, ?, ?, 0)', (corridor_id, day_str, now.isoformat()))
-                results.append({'corridor': corridor_id, 'day': day_str, 'status': 'failed'})
-                failed.add(corridor_id)
+            row = db.execute('SELECT stage, next_attempt FROM slice_progress WHERE corridor=? AND day=?', (corridor_id, day_str)).fetchone()
+            legacy = db.execute('SELECT attempted, succeeded FROM slices WHERE corridor=? AND day=?', (corridor_id, day_str)).fetchone()
+            if not row and priority != 2 and legacy and not legacy[1] and timedelta(0) <= now - datetime.fromisoformat(legacy[0]) < timedelta(hours=1):
                 continue
-            db.execute('INSERT OR REPLACE INTO slices VALUES (?, ?, ?, 1)', (corridor_id, day_str, now.isoformat()))
-            results.append({'corridor': corridor_id, 'day': day_str, 'status': 'published', 'revision': revision})
+            if row and row[0] == ('threads' if priority == 2 else 'stations') and row[1] and now < datetime.fromisoformat(row[1]):
+                continue
+            stage = 'threads' if priority == 2 else 'stations'
+            if stage == 'threads' and row and row[0] == 'complete':
+                continue
+            diagnostics = {}
+            try:
+                revision = collect(client, store.scoped(corridor_id, day_str), groups_for_date(corridor, day), corridor_id=corridor_id, timezone_name=corridor['timezone'], geometry_catalog=catalog_factory(corridor), now=now, thread_limit=corridor['thread_limit'], station_only=stage == 'stations', allow_partial_threads=True, diagnostics=diagnostics)
+                if stage == 'stations':
+                    db.execute('INSERT OR REPLACE INTO slices VALUES (?, ?, ?, 1)', (corridor_id, day_str, now.isoformat()))
+                    next_stage, reason, retry = ('threads', None, None) if corridor['thread_limit'] else ('complete', None, None)
+                    if corridor['thread_limit']:
+                        tasks.append((2, corridor_id, corridor, day))
+                elif diagnostics.get('pending_threads', 0):
+                    next_stage, reason, retry = 'threads', diagnostics.get('stop_reason') or 'quota', retry_time(client, now)
+                else:
+                    next_stage, reason, retry = 'complete', None, None
+                db.execute('INSERT OR REPLACE INTO slice_progress VALUES (?, ?, ?, ?, ?)', (corridor_id, day_str, next_stage, reason, retry))
+                results.append({'corridor': corridor_id, 'day': day_str, 'status': 'published', 'stage': stage, 'revision': revision})
+            except Exception as exc:
+                reason = 'quota' if isinstance(exc, QuotaError) else ('rate_limited' if isinstance(exc, ProbeError) and exc.status_code == 429 else 'network' if isinstance(exc, ProbeError) and 'source request failed' in str(exc) else 'invalid_data')
+                retry = retry_time(client, now) if reason in ('quota', 'rate_limited') else (now + timedelta(hours=1)).isoformat()
+                db.execute('INSERT OR REPLACE INTO slice_progress VALUES (?, ?, ?, ?, ?)', (corridor_id, day_str, stage, reason, retry))
+                if stage == 'stations':
+                    db.execute('INSERT OR REPLACE INTO slices VALUES (?, ?, ?, 0)', (corridor_id, day_str, now.isoformat()))
+                results.append({'corridor': corridor_id, 'day': day_str, 'status': 'failed', 'stage': stage, 'reason': reason, 'next_attempt': retry})
+            db.commit()
         db.commit()
     return results
