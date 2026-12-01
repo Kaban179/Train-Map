@@ -269,3 +269,45 @@ def test_failed_refresh_keeps_fresh_overnight_positions_and_warning(tmp_path):
             assert status['failure_reason'] == 'source_unavailable' and status['state'] == 'stale'
             assert datetime.fromisoformat(status['last_success_at'].replace('Z', '+00:00')) == receipt
     asyncio.run(run())
+
+
+def test_partial_representation_and_cursor():
+    from rail_tracker.contracts import Journey, RouteGeometry, Model, StopCall
+    from pydantic import create_model, ValidationError
+    from datetime import date
+    LegacyJourney = create_model('LegacyJourney', __base__=Model, id=(str, ...), corridor_id=(str, ...), service_date=(date, ...), origin_timezone=(str, ...), train_number=(str, ...), category=(str, ...), schedule_revision=(str, ...), geometry_id=(str | None, ...), geometry_version=(str | None, ...), stops=(list[StopCall], ...))
+    LegacyPosition = create_model('LegacyPosition', __base__=Model, **{name: (field.annotation, ... if field.is_required() else field.default) for name, field in __import__('rail_tracker.contracts', fromlist=['PublicPositionSnapshot']).PublicPositionSnapshot.model_fields.items() if name != 'schedule_revision'})
+    now = datetime.now(timezone.utc)
+    stops = [dict(station_id=str(i), sequence=i, timezone='UTC', kind='stop', chainage_m=None, arrival_utc=(now + timedelta(minutes=i*10)).isoformat(), departure_utc=(now + timedelta(minutes=i*10)).isoformat()) for i in range(3)]
+    def make(identifier):
+        return Journey.model_validate(dict(id=identifier, corridor_id='c', service_date=now.date(), origin_timezone='UTC', train_number='1', category='train', schedule_revision='rev', geometry_id=None, geometry_version=None, stops=stops, corridor_binding=dict(geometry_id='g', geometry_version='v', start_sequence=1, end_sequence=2, chainages_m=[0, 100])))
+    geom = RouteGeometry.model_validate(dict(id='g', version='v', coordinates=[[37,55],[38,55]], length_m=100, provenance='osm', license='ODbL', imported_at=now, checksum='x', verified=True))
+    class Store:
+        def read(self): return dict(journeys=[make('a'), make('b')], observations=[], revision='r', received_at=now, rejected_threads_count=0)
+    class Catalog:
+        def for_journey(self, journey): return geom
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app(Store(), Catalog())), base_url='http://test') as client:
+            base = {'corridor_id':'c', 'limit':1}
+            old = (await client.get('/api/v1/public/journeys', params=base)).json()
+            legacy = LegacyJourney.model_validate(old['journeys'][0])
+            assert legacy.geometry_id is None and all(stop.chainage_m is None for stop in legacy.stops)
+            assert 'geometry_version' in old['journeys'][0] and 'arrival_utc' in old['journeys'][0]['stops'][0]
+            detail = (await client.get('/api/v1/public/journeys/a')).json()
+            LegacyJourney.model_validate(detail)
+            assert 'corridor_binding' not in old['journeys'][0]
+            assert old['journeys'][0]['geometry_id'] is None and old['journeys'][0]['stops'][0]['chainage_m'] is None
+            assert (await client.get('/api/v1/public/journeys', params={**base, 'cursor':old['next_cursor'], 'include_corridor_binding':'true'})).status_code == 409
+            extended = (await client.get('/api/v1/public/journeys/a', params={'include_corridor_binding':'true'})).json()
+            assert extended['corridor_binding']['start_sequence'] == 1
+            with pytest.raises(ValidationError): LegacyJourney.model_validate(extended)
+            at = (now + timedelta(minutes=15)).isoformat()
+            oldpos = (await client.get('/api/v1/public/positions', params={**base, 'at':at})).json()
+            LegacyPosition.model_validate(oldpos['positions'][0])
+            assert all(key in oldpos['positions'][0] for key in ('coordinates', 'source_observed_at', 'source_received_at', 'method'))
+            assert oldpos['positions'][0]['coordinates'] is None and 'schedule_revision' not in oldpos['positions'][0]
+            assert (await client.get('/api/v1/public/positions', params={**base, 'cursor':oldpos['next_cursor'], 'include_corridor_binding':'true'})).status_code == 409
+            newpos = (await client.get('/api/v1/public/positions', params={**base, 'at':at, 'include_corridor_binding':'true'})).json()['positions'][0]
+            assert newpos['coordinates'] == pytest.approx([37.5,55]) and newpos['schedule_revision'] == 'rev'
+            with pytest.raises(ValidationError): LegacyPosition.model_validate(newpos)
+    asyncio.run(run())

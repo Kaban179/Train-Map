@@ -1,0 +1,231 @@
+{
+  "corridor_id": "moscow-klin",
+  "geometry_prefix": "moscow-klin-axis",
+  "version": "reviewed-axis-1",
+  "geometry_file": "geometry/corridor.geojson",
+  "stations_file": "geometry/stations.geojson",
+  "evidence_file": "geometry/stage55_reference_candidates.json",
+  "source_sha256": {
+    "geometry/corridor.geojson": "a7575b3cca7e351e0dbd0080a59847ae5a1e75987488c4f177e811ae72bf01ad",
+    "geometry/stations.geojson": "43b31af90ac866eb710a0bdcc3be0cfb78ed0a4e55d46f6c8f8f2c60938a0051",
+    "geometry/stage55_reference_candidates.json": "59aa67f0dd0d9faf75ca37e4960f01df7008932d5676f2d08d66ae0ff27b8b77"
+  },
+  "stations": [
+    {
+      "station_id": "s2006004",
+      "chainage_m": 0.0
+    },
+    {
+      "station_id": "s9603505",
+      "chainage_m": 5357.58
+    },
+    {
+      "station_id": "s9603458",
+      "chainage_m": 8657.03
+    },
+    {
+      "station_id": "s9603256",
+      "chainage_m": 10200.44
+    },
+    {
+      "station_id": "s9603478",
+      "chainage_m": 12156.02
+    },
+    {
+      "station_id": "s9603877",
+      "chainage_m": 13644.32
+    },
+    {
+      "station_id": "s9878110",
+      "chainage_m": 15371.16
+    },
+    {
+      "station_id": "s9603663",
+      "chainage_m": 16819.34
+    },
+    {
+      "station_id": "s9603401",
+      "chainage_m": 18018.37
+    },
+    {
+      "station_id": "s9603638",
+      "chainage_m": 23655.72
+    },
+    {
+      "station_id": "s9603404",
+      "chainage_m": 26027.86
+    },
+    {
+      "station_id": "s9603406",
+      "chainage_m": 27474.35
+    },
+    {
+      "station_id": "s9603486",
+      "chainage_m": 29572.09
+    },
+    {
+      "station_id": "s9603604",
+      "chainage_m": 32875.13
+    },
+    {
+      "station_id": "s9600212",
+      "chainage_m": 38098.0
+    },
+    {
+      "station_id": "s9603668",
+      "chainage_m": 41825.36
+    },
+    {
+      "station_id": "s9603761",
+      "chainage_m": 46251.12
+    },
+    {
+      "station_id": "s9603411",
+      "chainage_m": 49186.48
+    },
+    {
+      "station_id": "s9602925",
+      "chainage_m": 51187.32
+    },
+    {
+      "station_id": "s9603765",
+      "chainage_m": 55052.9
+    },
+    {
+      "station_id": "s9603468",
+      "chainage_m": 64146.14
+    },
+    {
+      "station_id": "s9603714",
+      "chainage_m": 67611.95
+    },
+    {
+      "station_id": "s9603732",
+      "chainage_m": 71213.88
+    },
+    {
+      "station_id": "s9603708",
+      "chainage_m": 75069.54
+    },
+    {
+      "station_id": "s9603744",
+      "chainage_m": 80808.98
+    },
+    {
+      "station_id": "s9603436",
+      "chainage_m": 84381.83
+    },
+    {
+      "station_id": "s9602944",
+      "chainage_m": 88313.51
+    }
+  ],
+  "segments": [
+    [
+      "s2006004",
+      "s9603505"
+    ],
+    [
+      "s9603505",
+      "s9603458"
+    ],
+    [
+      "s9603458",
+      "s9603256"
+    ],
+    [
+      "s9603256",
+      "s9603478"
+    ],
+    [
+      "s9603478",
+      "s9603877"
+    ],
+    [
+      "s9603877",
+      "s9878110"
+    ],
+    [
+      "s9878110",
+      "s9603663"
+    ],
+    [
+      "s9603663",
+      "s9603401"
+    ],
+    [
+      "s9603401",
+      "s9603638"
+    ],
+    [
+      "s9603638",
+      "s9603404"
+    ],
+    [
+      "s9603404",
+      "s9603406"
+    ],
+    [
+      "s9603406",
+      "s9603486"
+    ],
+    [
+      "s9603486",
+      "s9603604"
+    ],
+    [
+      "s9603604",
+      "s9600212"
+    ],
+    [
+      "s9600212",
+      "s9603668"
+    ],
+    [
+      "s9603668",
+      "s9603761"
+    ],
+    [
+      "s9603761",
+      "s9603411"
+    ],
+    [
+      "s9603411",
+      "s9602925"
+    ],
+    [
+      "s9602925",
+      "s9603765"
+    ],
+    [
+      "s9603765",
+      "s9603468"
+    ],
+    [
+      "s9603468",
+      "s9603714"
+    ],
+    [
+      "s9603714",
+      "s9603732"
+    ],
+    [
+      "s9603732",
+      "s9603708"
+    ],
+    [
+      "s9603708",
+      "s9603744"
+    ],
+    [
+      "s9603744",
+      "s9603436"
+    ],
+    [
+      "s9603436",
+      "s9602944"
+    ]
+  ],
+  "imported_at": "2026-11-26T21:21:01Z",
+  "legacy_reference": true
+}

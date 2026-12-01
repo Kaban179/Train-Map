@@ -33,17 +33,17 @@ class ProductionLedger:
 
 
 def collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
-            approved_aliases=None, now=None, geometry_catalog=None, thread_limit=100, allow_partial_threads=False, diagnostics=None, station_only=False, schedule_refresh_since=None):
+            approved_aliases=None, now=None, geometry_catalog=None, thread_limit=100, allow_partial_threads=False, diagnostics=None, station_only=False, schedule_refresh_since=None, active_window=None):
     try:
         return _collect(client, store, groups, corridor_id=corridor_id, timezone_name=timezone_name,
-                        approved_aliases=approved_aliases, now=now, geometry_catalog=geometry_catalog, thread_limit=thread_limit, allow_partial_threads=allow_partial_threads, diagnostics=diagnostics, station_only=station_only, schedule_refresh_since=schedule_refresh_since)
+                        approved_aliases=approved_aliases, now=now, geometry_catalog=geometry_catalog, thread_limit=thread_limit, allow_partial_threads=allow_partial_threads, diagnostics=diagnostics, station_only=station_only, schedule_refresh_since=schedule_refresh_since, active_window=active_window)
     except Exception:
         store.record_failure(now or datetime.now(timezone.utc))
         raise
 
 
 def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
-            approved_aliases=None, now=None, geometry_catalog=None, thread_limit=100, allow_partial_threads=False, diagnostics=None, station_only=False, schedule_refresh_since=None):
+            approved_aliases=None, now=None, geometry_catalog=None, thread_limit=100, allow_partial_threads=False, diagnostics=None, station_only=False, schedule_refresh_since=None, active_window=None):
     """Fetch all declared groups and dated threads before publishing anything.
 
     Groups are explicit station/date/category/event dictionaries. A group is not
@@ -159,33 +159,63 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
     previous = store.read()
     prior_aliases = previous['aliases'] if previous else {}
     results = {}
-    near_targets = {(uid, day) for o, uid, day, _ in observations
-                    if abs((o[o['query_event'] + '_utc'] - receipt).total_seconds()) <= 7200}
-    def priority(target):
-        return (target not in near_targets, target)
+    # Reconsider the window on every scheduled cycle. Cached responses remain
+    # eligible outside it so that existing journeys are not lost.
+    candidates = {}
+    for obs, uid, day, _ in observations:
+        distance = abs((obs[obs['query_event'] + '_utc'] - receipt).total_seconds())
+        target = (uid, day)
+        if active_window is not None and distance <= active_window:
+            old = candidates.get(target)
+            if old is None or distance < old[0]:
+                candidates[target] = (distance, obs['category'])
+    cached_targets = set()
+    for uid, day in threads if thread_limit and active_window is not None else ():
+        params = {'uid': uid, 'date': day, 'format': 'json'}
+        if (store.cache_get(make_cache_key('thread', params), receipt, 172800) is not None
+                or store.cache_get(make_cache_key('thread-not-found-v1', params), receipt, 3600) is not None):
+            cached_targets.add((uid, day))
+    if active_window is None:
+        near = {(uid, day) for obs, uid, day, _ in observations
+                if abs((obs[obs['query_event'] + '_utc'] - receipt).total_seconds()) <= 7200}
+        plan_key = make_cache_key('thread-selection-v3', [sorted(requests), thread_limit, sorted(threads)])
+        saved = store.cache_get(plan_key, receipt, 86400)
+        if saved is None:
+            selected = sorted(threads, key=lambda target: (target not in near, target))[:thread_limit]
+            store.cache_put(plan_key, receipt, selected)
+        else:
+            selected = [tuple(item) for item in saved[1]]
+            if len(selected) > thread_limit or len(set(selected)) != len(selected) or not set(selected) <= threads:
+                raise ProbeError('invalid cached selection')
+    else:
+        queues = {category: sorted((target for target, (_, c) in candidates.items()
+                                    if c == category and target not in cached_targets),
+                                   key=lambda target: (candidates[target][0], target))
+                  for category in ('train', 'suburban')}
+        selected = sorted(cached_targets)
+        while len(selected) - len(cached_targets) < thread_limit and any(queues.values()):
+            for category in ('train', 'suburban'):
+                if queues[category] and len(selected) - len(cached_targets) < thread_limit:
+                    selected.append(queues[category].pop(0))
     matches = {}
     binding_allowed = {}
     vetoed = set()
     seen = {}
     rejected = 0
     conflicted = set()
-    plan_key = make_cache_key('thread-selection-v3', [sorted(requests), thread_limit, sorted(threads)])
-    saved_plan = store.cache_get(plan_key, receipt, 86400)
-    if saved_plan is None:
-        selected = sorted(threads, key=priority)[:thread_limit]
-        store.cache_put(plan_key, receipt, selected)
-    else:
-        selected = [tuple(item) for item in saved_plan[1]]
-        if len(selected) > thread_limit or len(set(selected)) != len(selected) or not set(selected) <= threads:
-            raise ProbeError('invalid cached selection')
     pending = 0
     stop_reason = None
     unavailable = set()
     for uid, day in threads - set(selected):
+        if not thread_limit:
+            unavailable.add((uid, day))
+            continue
         params = {'uid': uid, 'date': day, 'format': 'json'}
         negative = store.cache_get(make_cache_key('thread-not-found-v1', params), receipt, 3600)
         if negative is None or negative[1] != {'status': 404}:
             unavailable.add((uid, day))
+            if active_window is None or (uid, day) in candidates:
+                pending += 1
     for uid, day in selected:
         params = {'uid': uid, 'date': day, 'format': 'json'}
         negative_key = make_cache_key('thread-not-found-v1', params)
@@ -320,9 +350,22 @@ def _collect(client: ProbeClient, store, groups, *, corridor_id, timezone_name,
             journey_receipts[identity] = min(journey_receipts.get(identity, obs['received_at']), obs['received_at'])
     for identity in preserved:
         journey_receipts[identity] = previous.get('journey_received_at', {}).get(identity, previous['received_at'])
-    revision = store.publish(journeys, min(schedule_times, default=receipt), 'partial', observations=[o for o, _, _, _ in observations], rejected_threads_count=rejected, journey_receipts=journey_receipts,
-                         cancelled=sorted({identity for identity, item in results.items() if item.cancelled} | (set(previous.get('cancelled', [])) & set(preserved) if previous else set())), aliases=aliases,
-                         source_refreshed=bool(fetched))
+    cancelled = sorted({identity for identity, item in results.items() if item.cancelled} | (set(previous.get('cancelled', [])) & set(preserved) if previous else set()))
+    receipt_at = min(schedule_times, default=receipt)
+    observation_models = [o for o, _, _, _ in observations]
+    # Avoid writes only when every published field, including provenance, agrees.
+    from rail_tracker.contracts import ScheduleObservation
+    unchanged = previous and not fetched and previous['received_at'] == receipt_at and previous['coverage'] == 'partial' and (
+        sorted(previous['journeys'], key=lambda j: j.id) == sorted(journeys, key=lambda j: j.id)
+        and sorted(previous['observations'], key=lambda o: o.id) == sorted((ScheduleObservation.model_validate(o) for o in observation_models), key=lambda o: o.id)
+        and previous['aliases'] == aliases and previous['cancelled'] == cancelled
+        and previous['rejected_threads_count'] == rejected
+        and previous.get('journey_received_at', {}) == journey_receipts)
+    if unchanged:
+        revision = previous['revision']
+    else:
+        revision = store.publish(journeys, receipt_at, 'partial', observations=observation_models, rejected_threads_count=rejected, journey_receipts=journey_receipts,
+                             cancelled=cancelled, aliases=aliases, source_refreshed=bool(fetched))
 
     if diagnostics is not None:
         diagnostics.update(pending_threads=pending, stop_reason=stop_reason)

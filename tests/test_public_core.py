@@ -37,3 +37,21 @@ def test_invalid_batch_preserves_snapshot(tmp_path):
     with pytest.raises(ValueError):
         store.publish([sample(), sample()], moment('2026-01-01T12:00:00'))
     assert store.read()['revision'] == revision
+
+
+def test_partial_span_and_provenance():
+    data = sample().model_dump(mode='json')
+    data.update(geometry_id=None, geometry_version=None, corridor_binding=dict(geometry_id='g', geometry_version='v', start_sequence=0, end_sequence=1, chainages_m=[0, 100]))
+    for stop in data['stops']: stop['chainage_m'] = None
+    j = Journey.model_validate(data)
+    at = moment('2026-01-02T00:00:00')
+    received = moment('2026-01-01T12:00:00')
+    assert estimate_schedule(j, geometry(), at, received).coordinates is None
+    result = estimate_schedule(j, geometry(), at, received, include_corridor_binding=True)
+    assert result.coordinates == pytest.approx((37.5, 55))
+    assert result.schedule_revision == 'r' and result.source == 'yandex' and result.source_received_at == received
+    assert estimate_schedule(j, geometry(), moment('2026-01-01T23:49:00'), received, include_corridor_binding=True).missing_reason == 'outside_coverage'
+    assert estimate_schedule(j, geometry(), moment('2026-01-01T23:50:00'), received, include_corridor_binding=True).coordinates == (37, 55)
+    assert estimate_schedule(j, geometry(), at, received, stale=True, include_corridor_binding=True).missing_reason == 'stale'
+    assert estimate_schedule(j, geometry(), at, received, cancelled=True, include_corridor_binding=True).missing_reason == 'cancelled'
+    assert estimate_schedule(j, geometry().model_copy(update={'version': 'other'}), at, received, include_corridor_binding=True).missing_reason == 'insufficient_geometry'

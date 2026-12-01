@@ -25,8 +25,18 @@ function lengthsFor(g: RouteGeometry) {
   }
   return result;
 }
+export function effectiveBinding(j: Journey, g?: RouteGeometry) {
+  const b = j.corridor_binding;
+  if (!b) return { id: j.geometry_id, version: j.geometry_version, stops: j.stops };
+  const start = j.stops.findIndex(s => s.sequence === b.start_sequence);
+  const end = j.stops.findIndex(s => s.sequence === b.end_sequence);
+  const stops = start >= 0 && end > start ? j.stops.slice(start, end + 1) : [];
+  if (stops.length !== b.chainages_m.length || stops.some((s, i) => (i > 0 && s.sequence <= stops[i - 1].sequence) || !Number.isFinite(b.chainages_m[i]) || b.chainages_m[i] < 0 || (g && b.chainages_m[i] > g.length_m) || (i > 0 && b.chainages_m[i] < b.chainages_m[i - 1]))) return { id: b.geometry_id, version: b.geometry_version, stops: [] };
+  return { id: b.geometry_id, version: b.geometry_version, stops: stops.map((s, i) => ({...s, chainage_m: b.chainages_m[i]})) };
+}
 export function matchesSnapshot(j: Journey, p: PublicPositionSnapshot): boolean {
-  return p.journey_id === j.id && p.geometry_id === j.geometry_id && p.geometry_version === j.geometry_version;
+  const b = effectiveBinding(j);
+  return p.journey_id === j.id && (!j.corridor_binding && p.schedule_revision === undefined || typeof p.schedule_revision === "string" && p.schedule_revision === j.schedule_revision) && p.geometry_id === b.id && p.geometry_version === b.version;
 }
 export function position(
   j: Journey,
@@ -34,24 +44,25 @@ export function position(
   g: RouteGeometry | undefined,
   now: number,
 ): [number, number] | null {
-  if (!p.coordinates) return null;
+  if (!p.coordinates || !matchesSnapshot(j, p)) return null;
+  const binding = effectiveBinding(j, g);
   if (
     p.stale ||
     !g ||
     !g.verified ||
-    g.id !== j.geometry_id ||
-    g.version !== j.geometry_version ||
+    g.id !== binding.id ||
+    g.version !== binding.version ||
     p.geometry_id !== g.id ||
     p.geometry_version !== g.version
   )
-    return p.coordinates;
-  const s = j.stops;
+    return j.corridor_binding ? null : p.coordinates;
+  const s = binding.stops;
   if (
     s.length < 2 ||
     g.length_m <= 0 ||
     s.some((x) => x.chainage_m === null || x.chainage_m > g.length_m)
   )
-    return p.coordinates;
+    return null;
   let chain: number | undefined;
   for (const stop of s) {
     const arrival = stop.arrival_utc ? Date.parse(stop.arrival_utc) : null;
@@ -82,13 +93,12 @@ export function position(
         break;
       }
     }
-  const first = s[0].departure_utc || s[0].arrival_utc,
-    last = s.at(-1)!.arrival_utc || s.at(-1)!.departure_utc;
-  if (chain === undefined && first && now <= Date.parse(first))
-    chain = s[0].chainage_m!;
-  if (chain === undefined && last && now >= Date.parse(last))
-    chain = s.at(-1)!.chainage_m!;
-  if (chain === undefined || g.coordinates.length < 2) return p.coordinates;
+  if (!j.corridor_binding && chain === undefined) {
+    const first = s[0].departure_utc || s[0].arrival_utc, last = s.at(-1)!.arrival_utc || s.at(-1)!.departure_utc;
+    if (first && now <= Date.parse(first)) chain = s[0].chainage_m!;
+    if (last && now >= Date.parse(last)) chain = s.at(-1)!.chainage_m!;
+  }
+  if (chain === undefined || g.coordinates.length < 2) return null;
   const { lengths, cumulative, total } = lengthsFor(g);
   if (total <= 0) return p.coordinates;
   const target = (chain / g.length_m) * total;

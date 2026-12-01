@@ -33,6 +33,7 @@ const g = {
   ],
 };
 const p = {
+  journey_id: "j",
   coordinates: [0, 0],
   geometry_id: "g",
   geometry_version: "v",
@@ -88,4 +89,13 @@ test("snapshot must match journey and geometry before drawing", async () => {
   assert.equal(matchesSnapshot(j, snapshot), true);
   assert.equal(matchesSnapshot(j, { ...snapshot, geometry_version: "new" }), false);
   assert.equal(matchesSnapshot(j, { ...snapshot, journey_id: "other" }), false);
+});
+
+test("partial corridor rejects outside span, bad binding and revision mismatch", () => {
+  const partial = { ...j, schedule_revision: "r", geometry_id: null, geometry_version: null, corridor_binding: { geometry_id: "g", geometry_version: "v", start_sequence: 0, end_sequence: 1, chainages_m: [0, 500] } };
+  const snap = { ...p, schedule_revision: "r" };
+  assert.deepEqual(position(partial, snap, g, at("05")), [0.5, 0]);
+  assert.equal(position(partial, snap, g, at("20")), null);
+  assert.equal(position(partial, { ...snap, schedule_revision: "old" }, g, at("05")), null);
+  assert.equal(position({ ...partial, corridor_binding: { ...partial.corridor_binding, chainages_m: [500, 0] } }, snap, g, at("05")), null);
 });

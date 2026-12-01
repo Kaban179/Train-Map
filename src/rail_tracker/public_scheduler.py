@@ -100,7 +100,7 @@ def run_once(state_path, client, store, corridors, catalog_factory, *, now=None,
                 tasks.append((day != local_day, corridor['id'], corridor, day))
             # Previously completed slices and new station publications may need enrichment.
             for day in (local_day, local_day + timedelta(days=1)):
-                if day.isoformat() in completed:
+                if corridor['thread_limit'] and day.isoformat() in completed:
                     tasks.append((2, corridor['id'], corridor, day))
         tasks.sort(key=lambda t: (t[0], t[1]))
         db.commit()
@@ -113,21 +113,23 @@ def run_once(state_path, client, store, corridors, catalog_factory, *, now=None,
             if row and (row[2] == 'rate_limited' or row[0] == ('threads' if priority == 2 else 'stations')) and row[1] and now < datetime.fromisoformat(row[1]):
                 continue
             stage = 'threads' if priority == 2 else 'stations'
-            if stage == 'threads' and row and row[0] == 'complete':
+            if stage == 'threads' and row and row[0] == 'complete' and row[1] and now < datetime.fromisoformat(row[1]):
                 continue
             diagnostics = {}
             try:
                 local_midnight = datetime.combine(day, datetime.min.time(), tzinfo=ZoneInfo(corridor['timezone'])).astimezone(timezone.utc)
-                revision = collect(client, store.scoped(corridor_id, day_str), groups_for_date(corridor, day), corridor_id=corridor_id, timezone_name=corridor['timezone'], geometry_catalog=catalog_factory(corridor), now=now, thread_limit=corridor['thread_limit'], station_only=stage == 'stations', allow_partial_threads=True, diagnostics=diagnostics, schedule_refresh_since=local_midnight if day == now.astimezone(ZoneInfo(corridor['timezone'])).date() and stage == 'stations' else None)
+                revision = collect(client, store.scoped(corridor_id, day_str), groups_for_date(corridor, day), corridor_id=corridor_id, timezone_name=corridor['timezone'], geometry_catalog=catalog_factory(corridor), now=now, thread_limit=corridor['thread_limit'], station_only=stage == 'stations', active_window=7200, allow_partial_threads=True, diagnostics=diagnostics, schedule_refresh_since=local_midnight if day == now.astimezone(ZoneInfo(corridor['timezone'])).date() and stage == 'stations' else None)
                 if stage == 'stations':
                     db.execute('INSERT OR REPLACE INTO slices VALUES (?, ?, ?, 1)', (corridor_id, day_str, now.isoformat()))
                     next_stage, reason, retry = ('threads', None, None) if corridor['thread_limit'] else ('complete', None, None)
                     if corridor['thread_limit']:
                         tasks.append((2, corridor_id, corridor, day))
                 elif diagnostics.get('pending_threads', 0):
-                    next_stage, reason, retry = 'threads', diagnostics.get('stop_reason') or 'quota', retry_time(client, now)
+                    reason = diagnostics.get('stop_reason') or 'cycle_limit'
+                    next_stage = 'threads'
+                    retry = (now + timedelta(minutes=5)).isoformat() if reason == 'cycle_limit' else retry_time(client, now)
                 else:
-                    next_stage, reason, retry = 'complete', None, None
+                    next_stage, reason, retry = 'complete', None, (now + timedelta(minutes=5)).isoformat()
                 db.execute('INSERT OR REPLACE INTO slice_progress VALUES (?, ?, ?, ?, ?)', (corridor_id, day_str, next_stage, reason, retry))
                 results.append({'corridor': corridor_id, 'day': day_str, 'status': 'published', 'stage': stage, 'revision': revision})
             except Exception as exc:

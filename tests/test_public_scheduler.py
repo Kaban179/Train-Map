@@ -29,7 +29,8 @@ def test_today_for_all_before_preload_and_restart(tmp_path, monkeypatch):
     run_once(state, None, store, corridors, lambda c: None, now=now)
     assert seen[:4] == [('moscow-klin', '2026-12-31'), ('second', '2026-12-31'), ('moscow-klin', '2027-01-01'), ('second', '2027-01-01')]
     assert len(seen) == 8
-    assert run_once(state, None, store, corridors, lambda c: None, now=now + timedelta(minutes=5)) == []
+    assert run_once(state, None, store, corridors, lambda c: None, now=now + timedelta(minutes=4)) == []
+    assert len(run_once(state, None, store, corridors, lambda c: None, now=now + timedelta(minutes=5))) == 4
 
 
 def test_scoped_snapshots_do_not_erase_each_other(tmp_path):
@@ -231,3 +232,22 @@ def test_network_retry_is_five_minutes_other_errors_unchanged(tmp_path, monkeypa
         assert len(calls) == 1
         run_once(case / 'state', None, store, [corridor], lambda c: None, now=now + timedelta(seconds=expected))
         assert len(calls) == 2
+
+def test_old_complete_state_is_revisited_and_then_waits(tmp_path, monkeypatch):
+    import sqlite3
+    corridor = dict(load_corridors()[0], preload_hour=23)
+    now = datetime(2026, 12, 31, 2, tzinfo=timezone.utc)
+    calls = []
+    monkeypatch.setattr('rail_tracker.public_scheduler.collect', lambda *a, **kw: calls.append(kw['station_only']) or 'revision')
+    store = PublicStore(tmp_path / 'public.sqlite')
+    state = tmp_path / 'state.sqlite'
+    run_once(state, None, store, [corridor], lambda c: None, now=now)
+    with sqlite3.connect(state) as db:
+        db.execute("UPDATE slice_progress SET stage='complete', next_attempt=NULL")
+    calls.clear()
+    run_once(state, None, store, [corridor], lambda c: None, now=now + timedelta(minutes=1))
+    assert calls == [False]
+    run_once(state, None, store, [corridor], lambda c: None, now=now + timedelta(minutes=2))
+    assert calls == [False]
+    run_once(state, None, store, [corridor], lambda c: None, now=now + timedelta(minutes=6))
+    assert calls == [False, False]

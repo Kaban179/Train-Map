@@ -113,7 +113,7 @@ def overnight_handler(day, calls):
 
 def test_overnight_journey_remains_after_midnight(tmp_path):
     now, ledger, store, client, corridor, calls = setup(tmp_path)
-    noon = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    noon = now.replace(hour=23, minute=0, second=0, microsecond=0)
     client.transport = httpx.MockTransport(overnight_handler(noon.date(), calls))
     state = tmp_path / 'state'
     results = run_once(state, client, store, [corridor], lambda c: None, now=noon)
@@ -241,13 +241,13 @@ def test_midnight_reselects_changed_or_new_threads(tmp_path):
             params = request.url.params
             if 'schedule' in request.url.path:
                 day = params['date']
-                rows = [] if phase[0] is None else [{'departure': day + ' 12:00:00', 'thread': {'uid': phase[0], 'number': phase[0], 'transport_type': 'suburban'}}]
+                rows = [] if phase[0] is None else [{'departure': day + (' 12:00:00' if phase[0] == 'A' else ' 00:00:00'), 'thread': {'uid': phase[0], 'number': phase[0], 'transport_type': 'suburban'}}]
                 return httpx.Response(200, json={'pagination': {'total': len(rows), 'offset': 0, 'limit': 100}, 'schedule': rows})
             uid, day = params['uid'], params['date']
             requested.append((uid, day))
             return httpx.Response(200, json={'uid': uid, 'number': uid, 'transport_type': 'suburban', 'start_date': day, 'stops': [
-                {'station': {'code': 'a'}, 'arrival': None, 'departure': day + ' 12:00:00'},
-                {'station': {'code': 'b'}, 'arrival': day + ' 12:30:00', 'departure': None}]})
+                {'station': {'code': 'a'}, 'arrival': None, 'departure': day + (' 12:00:00' if phase[0] == 'A' else ' 00:00:00')},
+                {'station': {'code': 'b'}, 'arrival': day + (' 12:30:00' if phase[0] == 'A' else ' 00:30:00'), 'departure': None}]})
         client.transport = httpx.MockTransport(handler)
         state = case / 'state'
         before = run_once(state, client, store, [corridor], lambda c: None, now=start)
@@ -263,3 +263,101 @@ def test_midnight_reselects_changed_or_new_threads(tmp_path):
         count = len(requested)
         run_once(state, client, store, [corridor], lambda c: None, now=midnight + timedelta(minutes=5))
         assert len(requested) == count
+
+def test_scheduler_revisits_complete_window_without_refetching_stations(tmp_path):
+    import sqlite3
+    now, ledger, store, client, corridor, _ = setup(tmp_path)
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    day = midnight.date().isoformat()
+    corridor = dict(corridor, preload_hour=23, categories=['train', 'suburban'], thread_limit=2)
+    calls = []
+    def handler(request):
+        params = request.url.params
+        if 'schedule' in request.url.path:
+            calls.append(('schedule', params['date'], params['transport_types']))
+            rows = []
+            if params['date'] == day:
+                category = params['transport_types']
+                times = (0, 7, 9) if category == 'suburban' else (7,)
+                rows = [{'departure': (midnight + timedelta(hours=hour, minutes=20 if hour == 9 else 0)).isoformat(),
+                         'thread': {'uid': f'{category}{hour}', 'number': f'{category}{hour}', 'transport_type': category}}
+                        for hour in times]
+            return httpx.Response(200, json={'pagination': {'total': len(rows), 'offset': 0, 'limit': 100}, 'schedule': rows})
+        uid = params['uid']
+        calls.append(('thread', uid, params['date']))
+        category = 'suburban' if uid.startswith('suburban') else 'train'
+        event = midnight + timedelta(hours=int(uid[-1]), minutes=20 if uid.endswith('9') else 0)
+        return httpx.Response(200, json={'uid': uid, 'number': uid, 'transport_type': category, 'start_date': day,
+            'stops': [{'station': {'code': 'a'}, 'arrival': None, 'departure': event.isoformat()},
+                      {'station': {'code': 'b'}, 'arrival': (event + timedelta(minutes=20)).isoformat(), 'departure': None}]})
+    client.transport = httpx.MockTransport(handler)
+    state = tmp_path / 'state'
+    first = run_once(state, client, store, [corridor], lambda c: None, now=midnight)
+    assert all(r['status'] == 'published' for r in first)
+    scoped = store.scoped('c', day)
+    initial = scoped.read()
+    assert len(initial['journeys']) == 1
+    initial_id = initial['journeys'][0].id
+    initial_receipt = initial['journey_received_at'][initial_id]
+    assert [c[1] for c in calls if c[0] == 'thread'] == ['suburban0']
+    with sqlite3.connect(state) as db:
+        assert db.execute('SELECT stage FROM slice_progress WHERE corridor=? AND day=?', ('c', day)).fetchone() == ('complete',)
+    before_empty = len(calls)
+    run_once(state, client, store, [corridor], lambda c: None, now=midnight + timedelta(minutes=5))
+    assert len(calls) == before_empty
+    schedule_count = sum(c[0] == 'schedule' for c in calls)
+    morning = midnight + timedelta(hours=7)
+    result = run_once(state, client, store, [corridor], lambda c: None, now=morning)
+    assert any(r['stage'] == 'threads' and r['status'] == 'published' for r in result)
+    assert sum(c[0] == 'schedule' for c in calls) == schedule_count
+    assert {c[1] for c in calls if c[0] == 'thread'} == {'suburban0', 'suburban7', 'train7'}
+    assert all(c[2] == day for c in calls if c[0] == 'thread')
+    with sqlite3.connect(state) as db:
+        stage, reason, next_attempt = db.execute('SELECT stage, reason, next_attempt FROM slice_progress WHERE corridor=? AND day=?', ('c', day)).fetchone()
+    assert stage == 'complete' and reason is None
+    assert datetime.fromisoformat(next_attempt) == morning + timedelta(minutes=5)
+    current = scoped.read()
+    assert initial_id in {j.id for j in current['journeys']}
+    assert current['journey_received_at'][initial_id] == initial_receipt
+    count = len(calls)
+    run_once(state, client, store, [corridor], lambda c: None, now=morning + timedelta(minutes=5))
+    assert len(calls) == count
+    client = ProbeClient('test', ProductionLedger(RollingQuotaLedger(ledger.path)), transport=httpx.MockTransport(handler))
+    run_once(state, client, store, [corridor], lambda c: None, now=morning + timedelta(minutes=10))
+    assert len(calls) == count
+
+    run_once(state, client, store, [corridor], lambda c: None, now=morning + timedelta(minutes=25))
+    assert 'suburban9' in {c[1] for c in calls if c[0] == 'thread'}
+
+def test_scheduler_cycle_limit_retries_in_five_minutes(tmp_path):
+    import sqlite3
+    now, _, store, client, corridor, _ = setup(tmp_path)
+    now = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    day = now.date().isoformat()
+    corridor = dict(corridor, preload_hour=23, thread_limit=2)
+    requested = []
+    def handler(request):
+        params = request.url.params
+        if 'schedule' in request.url.path:
+            rows = [] if params['date'] != day else [dict(departure=now.isoformat(), thread=dict(uid=uid, number=uid, transport_type='suburban')) for uid in ('u1', 'u2', 'u3')]
+            return httpx.Response(200, json={'pagination': {'total': len(rows), 'offset': 0, 'limit': 100}, 'schedule': rows})
+        uid = params['uid']
+        requested.append(uid)
+        return httpx.Response(200, json={'uid': uid, 'number': uid, 'transport_type': 'suburban', 'start_date': day,
+            'stops': [{'station': {'code': 'a'}, 'arrival': None, 'departure': now.isoformat()},
+                      {'station': {'code': 'b'}, 'arrival': (now + timedelta(minutes=10)).isoformat(), 'departure': None}]})
+    client.transport = httpx.MockTransport(handler)
+    state = tmp_path / 'state'
+    run_once(state, client, store, [corridor], lambda c: None, now=now)
+    assert len(requested) == 2
+    scoped = store.scoped('c', day)
+    first = {j.id for j in scoped.read()['journeys']}
+    assert len(first) == 2
+    with sqlite3.connect(state) as db:
+        row = db.execute('SELECT stage, reason, next_attempt FROM slice_progress WHERE corridor=? AND day=?', ('c', day)).fetchone()
+    assert row == ('threads', 'cycle_limit', (now + timedelta(minutes=5)).isoformat())
+    run_once(state, client, store, [corridor], lambda c: None, now=now + timedelta(minutes=4))
+    assert len(requested) == 2
+    run_once(state, client, store, [corridor], lambda c: None, now=now + timedelta(minutes=5))
+    assert len(requested) == 3 and len(set(requested)) == 3
+    assert first < {j.id for j in scoped.read()['journeys']}

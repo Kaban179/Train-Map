@@ -47,14 +47,14 @@
         "s9602944"
       ],
       "coverage_version": "osm-20261126-candidate-1c617dc7",
-      "geometry_catalog": "geometry/stage55_reference_candidates.json",
+      "geometry_catalog": "geometry/reviewed_axis.json",
       "preload_hour": 12,
       "thread_limit": 100,
       "categories": [
         "train",
         "suburban"
       ],
-      "geometry_type": "reviewed_reference"
+      "geometry_type": "reviewed_axis"
     }
   ]
 }

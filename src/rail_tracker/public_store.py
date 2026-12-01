@@ -313,3 +313,159 @@ class ScopedPublicStore:
     def __getattr__(self, name):
         return getattr(self.store, name)
 
+
+def plan_geometry_rebind(path, catalogs):
+    """Plan geometry changes from accepted dated cache evidence, without writes."""
+    from pathlib import Path
+    from rail_tracker.public_normalize import normalize_thread
+    from rail_tracker.public_bindings import raw_response_allows_binding
+
+    uri = Path(path).resolve().as_uri() + '?mode=ro'
+    with sqlite3.connect(uri, uri=True) as db:
+        db.execute('BEGIN')
+        pointers = [(('scope', corridor, day), revision) for corridor, day, revision in db.execute('SELECT corridor, day, revision FROM snapshot_scopes')]
+        pointers += [(('current',), revision) for (revision,) in db.execute('SELECT revision FROM current_snapshot WHERE singleton=1')]
+        cache = dict(db.execute('SELECT cache_key, payload FROM response_cache'))
+        changes, reasons = [], {'no_proof': 0, 'unchanged': 0, 'changed': 0}
+        for pointer, revision in pointers:
+            row = db.execute('SELECT received_at, coverage, payload FROM snapshots WHERE revision=?', (revision,)).fetchone()
+            if row is None:
+                raise ValueError('missing active snapshot')
+            received, coverage, encoded = row
+            payload = json.loads(encoded)
+            changed = False
+            for original in payload['journeys']:
+                journey = Journey.model_validate(original)
+                catalog = catalogs.get(journey.corridor_id)
+                proof = None
+                veto = False
+                clean = journey.model_dump(mode='json')
+                clean['geometry_id'] = clean['geometry_version'] = None
+                clean.pop('corridor_binding', None)
+                for stop in clean['stops']:
+                    stop['chainage_m'] = None
+                clean_journey = Journey.model_validate(clean)
+                dates = {journey.service_date.isoformat()} | {str(o['query_date']) for o in payload.get('observations', []) if o.get('linked_journey_id') == journey.id}
+                extra_dates = {str(o['query_date']) for o in payload.get('observations', [])} - dates
+                for uid, query_day in ((uid, day) for uid in payload.get('aliases', {}).get(journey.id, []) for day in sorted(dates | extra_dates)):
+                    params = {'uid': uid, 'date': query_day, 'format': 'json'}
+                    key = hashlib.sha256(json.dumps(['thread', params], sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+                    if key not in cache:
+                        if query_day in dates:
+                            veto = True
+                            break
+                        continue
+                    try:
+                        raw = json.loads(cache[key])
+                        cancelled = raw.get('cancelled', False)
+                        if type(cancelled) is not bool:
+                            veto = True
+                            break
+                        from datetime import date
+                        origin = date.fromisoformat(raw.get('start_date', ''))
+                        normalized = normalize_thread(raw, service_date=origin, origin_timezone=journey.origin_timezone, corridor_id=journey.corridor_id, cancelled=cancelled)
+                        if origin != journey.service_date:
+                            if normalized.uid_alias != uid or query_day in dates:
+                                veto = True
+                                break
+                            continue
+                        if normalized.uid_alias != uid or normalized.journey.id != journey.id:
+                            veto = True
+                            break
+                        if normalized.journey.schedule_revision != journey.schedule_revision:
+                            continue
+                        if (cancelled != (journey.id in payload.get('cancelled', []))
+                                or normalized.journey != clean_journey
+                                or not raw_response_allows_binding(raw, normalized.journey)):
+                            veto = True
+                            break
+                        proof = normalized.journey
+                    except (ValueError, TypeError, KeyError, AttributeError):
+                        veto = True
+                        break
+                if veto:
+                    proof = None
+                if proof is None or catalog is None:
+                    reasons['no_proof'] += 1
+                    continue
+                bound = catalog.bind_journey(proof).model_dump(mode='json')
+                replacement = dict(original)
+                for field in ('geometry_id', 'geometry_version'):
+                    replacement[field] = bound[field]
+                replacement.pop('corridor_binding', None)
+                if 'corridor_binding' in bound:
+                    replacement['corridor_binding'] = bound['corridor_binding']
+                replacement['stops'] = [dict(old, chainage_m=new['chainage_m']) for old, new in zip(original['stops'], bound['stops'])]
+                if replacement == original:
+                    reasons['unchanged'] += 1
+                else:
+                    original.clear()
+                    original.update(replacement)
+                    changed = True
+                    reasons['changed'] += 1
+            if changed:
+                new_payload = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+                new_revision = hashlib.sha256((new_payload + '\n' + received + '\n' + coverage).encode()).hexdigest()
+                changes.append({'pointer': pointer, 'expected_revision': revision, 'payload': new_payload, 'revision': new_revision, 'received_at': received, 'coverage': coverage})
+        return {'changes': changes, 'reasons': reasons}
+
+def apply_geometry_rebind(path, plan):
+    """Apply a plan atomically; the operator must first stop writers and drain readers."""
+    from pathlib import Path
+    changes = plan['changes']
+    if not changes:
+        return 0
+    uri = Path(path).resolve().as_uri() + '?mode=rw'
+    with sqlite3.connect(uri, uri=True) as db:
+        db.execute('BEGIN IMMEDIATE')
+        seen = set()
+        for change in changes:
+            pointer = tuple(change['pointer'])
+            if pointer in seen:
+                raise ValueError('duplicate pointer')
+            seen.add(pointer)
+            if len(pointer) == 3 and pointer[0] == 'scope':
+                row = db.execute('SELECT revision FROM snapshot_scopes WHERE corridor=? AND day=?', pointer[1:]).fetchone()
+            elif pointer == ('current',):
+                row = db.execute('SELECT revision FROM current_snapshot WHERE singleton=1').fetchone()
+            else:
+                raise ValueError('invalid pointer')
+            if row is None or row[0] != change['expected_revision']:
+                raise ValueError('snapshot pointer changed')
+            original = db.execute('SELECT received_at, coverage FROM snapshots WHERE revision=?', (row[0],)).fetchone()
+            if original != (change['received_at'], change['coverage']):
+                raise ValueError('snapshot metadata changed')
+            digest = hashlib.sha256((change['payload'] + '\n' + change['received_at'] + '\n' + change['coverage']).encode()).hexdigest()
+            if digest != change['revision']:
+                raise ValueError('invalid planned revision')
+            json.loads(change['payload'])
+        for change in changes:
+            payload = json.loads(change['payload'])
+            db.execute('INSERT OR IGNORE INTO snapshots VALUES (?, ?, ?, ?)', (change['revision'], change['received_at'], change['coverage'], change['payload']))
+            categories = sorted({j['category'] for j in payload.get('journeys', [])} | {o['category'] for o in payload.get('observations', [])})
+            db.execute('INSERT OR IGNORE INTO snapshot_categories VALUES (?, ?)', (change['revision'], json.dumps(categories)))
+            pointer = tuple(change['pointer'])
+            if pointer[0] == 'scope':
+                db.execute('UPDATE snapshot_scopes SET revision=? WHERE corridor=? AND day=?', (change['revision'], *pointer[1:]))
+            else:
+                db.execute('UPDATE current_snapshot SET revision=? WHERE singleton=1', (change['revision'],))
+    return len(changes)
+
+
+def consistent_backup(path, dest):
+    """Copy a consistent SQLite snapshot to a new file and validate it."""
+    from pathlib import Path
+    import os
+    source, target = Path(path).resolve(), Path(dest).resolve()
+    if source == target:
+        raise ValueError('backup must differ from source')
+    fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    os.close(fd)
+    try:
+        with sqlite3.connect(source.as_uri() + '?mode=ro', uri=True) as src, sqlite3.connect(str(target)) as dst:
+            src.backup(dst)
+            if dst.execute('PRAGMA integrity_check').fetchone() != ('ok',):
+                raise ValueError('backup integrity check failed')
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise

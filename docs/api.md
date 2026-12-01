@@ -36,4 +36,9 @@
 
 Передача геометрии из `tools/build_rail_route.py`: после ручного QA взять `geometry.coordinates` как `routes[].coordinates`, `properties.checkpoint_fractions` как stop chainage; заполнить immutable route.id и geometry_source с OSM timestamp/checksum. Инструмент не создаёт расписание и не подтверждает фактический путь поезда.
 
-Локальный public API получает список участков из `RAIL_PUBLIC_CONFIG` (по умолчанию `configs/corridors.json`). Список доступен через `/api/v1/public/corridors`; journeys, positions и schedule-observations фильтруются по `corridor_id`. Позиция не содержит ревизию расписания, поэтому атомарность отдельных ответов journeys и positions не гарантируется.
+Локальный public API получает список участков из `RAIL_PUBLIC_CONFIG` (по умолчанию `configs/corridors.json`). Список доступен через `/api/v1/public/corridors`; journeys, positions и schedule-observations фильтруются по `corridor_id`. Legacy-позиция не содержит ревизию расписания, поэтому согласованность отдельных journeys/positions им не гарантируется.
+
+Расширенное представление 1 декабря: `include_corridor_binding=true` в journeys, карточке и positions включает
+подтверждённый фрагмент геометрии и schedule_revision позиции. Полное расписание сохраняется, внешние остановки не получают фиктивных расстояний.
+Курсор другого представления не принимается. Без флага форма JSON прежняя, включая отсутствие новых ключей;
+строгий старый валидатор и прежние nullable-поля остаются совместимыми. Машинная схема и детали — [CONTRACTS.md](CONTRACTS.md).

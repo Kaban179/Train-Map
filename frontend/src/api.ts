@@ -1,6 +1,6 @@
 import type {
-  Journey,
-  PublicPositionSnapshot,
+  Journey as BaseJourney,
+  PublicPositionSnapshot as BasePosition,
   RouteGeometry,
   StatusResponse,
   CorridorsResponse,
@@ -8,7 +8,9 @@ import type {
   PublicPositionsResponse,
   ScheduleObservation,
 } from "../../contracts/api";
-export type { Journey, PublicPositionSnapshot, RouteGeometry, StatusResponse };
+export type { RouteGeometry, StatusResponse };
+export type Journey = BaseJourney & { corridor_binding?: { geometry_id: string; geometry_version: string; start_sequence: number; end_sequence: number; chainages_m: number[] } | null };
+export type PublicPositionSnapshot = BasePosition & { schedule_revision?: string };
 export type Station = {
   type: "Feature";
   geometry: { type: "Point"; coordinates: [number, number] };
@@ -83,13 +85,13 @@ export async function load(corridorId?: string) {
   ]);
   const corridor = corridors.find((item) => item.id === corridorId) || corridors[0];
   if (!corridor) throw Error("Нет доступного коридора");
-  const q = "?corridor_id=" + encodeURIComponent(corridor.id);
+  const q = "?include_corridor_binding=true&corridor_id=" + encodeURIComponent(corridor.id);
   const [journeys, positions] = await Promise.all([
-    pages<JourneysResponse["journeys"][number]>(
+    pages<Journey>(
       "/api/v1/public/journeys" + q,
       "journeys",
     ),
-    pages<PublicPositionsResponse["positions"][number]>(
+    pages<PublicPositionSnapshot>(
       "/api/v1/public/positions" + q,
       "positions",
     ),
@@ -102,7 +104,8 @@ export async function load(corridorId?: string) {
     journeys,
     positions: positions.filter((position) => {
       const journey = journeys.find((item) => item.id === position.journey_id);
-      return journey && journey.geometry_id === position.geometry_id && journey.geometry_version === position.geometry_version;
+      const binding = journey?.corridor_binding;
+      return journey && (!binding && position.schedule_revision === undefined || typeof position.schedule_revision === "string" && position.schedule_revision === journey.schedule_revision) && (binding?.geometry_id ?? journey.geometry_id) === position.geometry_id && (binding?.geometry_version ?? journey.geometry_version) === position.geometry_version;
     }),
     observations: [] as ScheduleObservation[],
   };

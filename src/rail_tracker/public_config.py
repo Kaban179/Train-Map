@@ -23,7 +23,7 @@ def load_corridors(path=DEFAULT_CONFIG):
         ZoneInfo(c['timezone'])
         if not isinstance(c.get('categories'), list) or not c['categories'] or len(set(c['categories'])) != len(c['categories']) or any(x not in ('train', 'suburban') for x in c['categories']):
             raise ValueError('invalid categories')
-        if c.get('geometry_type') not in ('reviewed_reference', 'catalog'):
+        if c.get('geometry_type') not in ('reviewed_reference', 'reviewed_axis', 'catalog'):
             raise ValueError('invalid geometry type')
         for key in ('stations', 'terminals', 'anchors'):
             values = c[key]
@@ -39,13 +39,15 @@ def load_corridors(path=DEFAULT_CONFIG):
 
 
 def load_geometry(corridor):
-    from .public_bindings import load_reference_catalog
+    from .public_bindings import load_reference_catalog, load_axis_catalog
     from .public_geometry import load_catalog
     path = (ROOT / corridor['geometry_catalog']).resolve()
     if corridor['geometry_type'] == 'reviewed_reference':
         if path != (ROOT / 'geometry/stage55_reference_candidates.json').resolve():
             raise ValueError('unknown reviewed reference')
         return load_reference_catalog()
+    if corridor['geometry_type'] == 'reviewed_axis':
+        return load_axis_catalog(path)
     return load_catalog(path)
 
 

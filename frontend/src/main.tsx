@@ -1,3 +1,4 @@
+import { effectiveBinding } from "./motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import MapView from "./MapView";
@@ -183,12 +184,10 @@ function App() {
     if (!data) return;
     let cancelled = false;
     const keys = new Map<string, [string, string]>();
-    for (const j of data.journeys)
-      if (j.geometry_id && j.geometry_version)
-        keys.set(j.geometry_id + "@" + j.geometry_version, [
-          j.geometry_id,
-          j.geometry_version,
-        ]);
+    for (const j of data.journeys) {
+      const b = effectiveBinding(j);
+      if (b.id && b.version) keys.set(b.id + "@" + b.version, [b.id, b.version]);
+    }
     for (const [key, [id, version]] of keys) {
       if (geometries[key]) continue;
       geometry(id, version)

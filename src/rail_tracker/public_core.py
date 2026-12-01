@@ -7,12 +7,16 @@ from rail_tracker.positioning import distance
 
 def estimate_schedule(journey: Journey, geometry: RouteGeometry | None, at: datetime,
                       received_at: datetime | None, *, cancelled: bool = False,
-                      stale: bool = False) -> PublicPositionSnapshot:
+                      stale: bool = False, include_corridor_binding: bool = False) -> PublicPositionSnapshot:
     if at.tzinfo is None or at.utcoffset() is None:
         raise ValueError('at must be timezone-aware')
     at = at.astimezone(timezone.utc)
-    common = dict(journey_id=journey.id, geometry_id=journey.geometry_id,
-                  geometry_version=journey.geometry_version, calculated_at=at,
+    binding = journey.corridor_binding if include_corridor_binding else None
+    geometry_id = binding.geometry_id if binding else journey.geometry_id
+    geometry_version = binding.geometry_version if binding else journey.geometry_version
+    common = dict(journey_id=journey.id, geometry_id=geometry_id,
+                  geometry_version=geometry_version, calculated_at=at,
+                  schedule_revision=journey.schedule_revision if include_corridor_binding else None,
                   source='yandex', source_observed_at=None,
                   source_received_at=received_at, stale=stale)
 
@@ -23,13 +27,18 @@ def estimate_schedule(journey: Journey, geometry: RouteGeometry | None, at: date
         return missing('cancelled')
     if stale:
         return missing('stale')
-    if not geometry or not geometry.verified or (geometry.id, geometry.version) != (journey.geometry_id, journey.geometry_version):
+    if not geometry or not geometry.verified or (geometry.id, geometry.version) != (geometry_id, geometry_version):
         return missing('insufficient_geometry')
     stops = journey.stops
+    if binding:
+        stops = [stop.model_copy(update={'chainage_m': measure}) for stop, measure in zip((s for s in stops if binding.start_sequence <= s.sequence <= binding.end_sequence), binding.chainages_m)]
     if len(stops) < 2 or any(s.chainage_m is None or s.chainage_m > geometry.length_m for s in stops):
         return missing('no_schedule')
     chainage = None
     for stop in stops:
+        if at == stop.arrival_utc or at == stop.departure_utc:
+            chainage = stop.chainage_m
+            break
         if stop.arrival_utc is not None and stop.departure_utc is not None and stop.arrival_utc <= at <= stop.departure_utc:
             chainage = stop.chainage_m
             break

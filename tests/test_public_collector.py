@@ -414,3 +414,60 @@ def test_thread_fetch_above_400_and_lowered_limit(tmp_path):
         db.execute('DELETE FROM response_cache')
     with pytest.raises(QuotaError):
         run(client, store)
+
+def test_unchanged_cached_cycle_does_not_publish(tmp_path, monkeypatch):
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    day = now.date().isoformat()
+    def handler(request):
+        if 'schedule' in request.url.path:
+            return httpx.Response(200, json={'pagination': {'total': 1, 'offset': 0, 'limit': 100}, 'schedule': [{'departure': now.isoformat(), 'thread': {'uid': 'u', 'number': '1', 'transport_type': 'suburban'}}]})
+        return httpx.Response(200, json={'uid': 'u', 'number': '1', 'transport_type': 'suburban', 'start_date': day, 'stops': [{'station': {'code': 'a'}, 'arrival': None, 'departure': now.isoformat()}, {'station': {'code': 'b'}, 'arrival': (now + timedelta(minutes=20)).isoformat(), 'departure': None}]})
+    _, client, store = setup(tmp_path, handler)
+    store = store.scoped('c', day)
+    group = [dict(station='a', date=day, category='suburban', event='departure')]
+    first = collect(client, store, group, corridor_id='c', timezone_name='UTC', now=now)
+    monkeypatch.setattr(store, 'publish', lambda *a, **k: pytest.fail('unchanged snapshot published'))
+    assert collect(client, store, group, corridor_id='c', timezone_name='UTC', now=now + timedelta(minutes=5)) == first
+
+
+def test_zero_limit_does_not_scan_thread_cache(tmp_path, monkeypatch):
+    _, client, store = setup(tmp_path)
+    original = store.cache_get
+    def guarded(key, *args):
+        import hashlib, json
+        params = {'uid': 'u', 'date': '2026-11-27', 'format': 'json'}
+        for endpoint in ('thread', 'thread-not-found-v1'):
+            assert key != hashlib.sha256(json.dumps([endpoint, params], sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+        return original(key, *args)
+    monkeypatch.setattr(store, 'cache_get', guarded)
+    collect(client, store, GROUPS, corridor_id='c', timezone_name='UTC', now=NOW, thread_limit=0)
+
+def test_rolling_window_fair_budget_and_restart(tmp_path):
+    now = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    day = now.date().isoformat()
+    requested = []
+    def handler(request):
+        params = request.url.params
+        if 'schedule' in request.url.path:
+            category = params['transport_types']
+            rows = [{'departure': (now + timedelta(hours=hour)).isoformat(), 'thread': {'uid': uid, 'number': uid, 'transport_type': category}} for uid, hour in ((category + '0', 0), (category + '8', 8))]
+            return httpx.Response(200, json={'pagination': {'total': len(rows), 'offset': 0, 'limit': 100}, 'schedule': rows})
+        uid = params['uid']
+        requested.append(uid)
+        category = 'suburban' if uid.startswith('suburban') else 'train'
+        event = now + timedelta(hours=int(uid[-1]))
+        return httpx.Response(200, json={'uid': uid, 'number': uid, 'transport_type': category, 'start_date': day, 'stops': [{'station': {'code': 'a'}, 'arrival': None, 'departure': event.isoformat()}, {'station': {'code': 'b'}, 'arrival': (event + timedelta(minutes=20)).isoformat(), 'departure': None}]})
+    ledger, client, store = setup(tmp_path, handler)
+    scoped = store.scoped('c', day)
+    groups = [dict(station='a', date=day, category=c, event='departure') for c in ('train', 'suburban')]
+    def cycle(at):
+        return collect(client, scoped, groups, corridor_id='c', timezone_name='UTC', now=at, thread_limit=2, active_window=7200)
+    cycle(now)
+    assert set(requested) == {'train0', 'suburban0'}
+    initial = {j.id for j in scoped.read()['journeys']}
+    cycle(now + timedelta(hours=7))
+    assert set(requested) == {'train0', 'suburban0', 'train8', 'suburban8'}
+    assert initial < {j.id for j in scoped.read()['journeys']}
+    client = ProbeClient('secret-key', ProductionLedger(QuotaLedger(ledger.path)), transport=httpx.MockTransport(handler))
+    cycle(now + timedelta(hours=7, minutes=5))
+    assert len(requested) == 4

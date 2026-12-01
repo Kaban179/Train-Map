@@ -172,11 +172,11 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
         return dict(corridors=items, next_cursor=cursor)
 
     @app.get('/api/v1/public/journeys', response_model=JourneysResponse)
-    def journeys(corridor_id: str = Query(..., min_length=1, max_length=256), limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
+    def journeys(corridor_id: str = Query(..., min_length=1, max_length=256), include_corridor_binding: bool = False, limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
         s = read(corridor_id)
         items = sorted((j for j in s['journeys'] if j.corridor_id == corridor_id), key=lambda j: j.id)
-        items, cursor = page(items, s, 'journeys', corridor_id, limit, cursor)
-        return dict(journeys=items, next_cursor=cursor)
+        items, cursor = page(items, s, 'journeys', [corridor_id, include_corridor_binding], limit, cursor)
+        return dict(journeys=[j if include_corridor_binding else j.model_copy(update={'corridor_binding': None}) for j in items], next_cursor=cursor)
 
     @app.get('/api/v1/public/schedule-observations', response_model=ScheduleObservationsResponse)
     def schedule_observations(corridor_id: str = Query(..., min_length=1, max_length=256), limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
@@ -187,13 +187,13 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
         return dict(observations=items, unresolved_count=unresolved, rejected_threads_count=s['rejected_threads_count'], next_cursor=cursor)
 
     @app.get('/api/v1/public/journeys/{journey_id}', response_model=Journey)
-    def journey(journey_id: str):
+    def journey(journey_id: str, include_corridor_binding: bool = False):
         item = next((j for j in read()['journeys'] if j.id == journey_id), None)
         if item is None: raise HTTPException(404)
-        return item
+        return item if include_corridor_binding else item.model_copy(update={'corridor_binding': None})
 
     @app.get('/api/v1/public/positions', response_model=PublicPositionsResponse)
-    def positions(corridor_id: str = Query(..., min_length=1, max_length=256), at: AwareDatetime | None = None, limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
+    def positions(corridor_id: str = Query(..., min_length=1, max_length=256), include_corridor_binding: bool = False, at: AwareDatetime | None = None, limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
         s = read(corridor_id)
         if at is None and cursor:
             try:
@@ -202,8 +202,8 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
             except (ValueError, KeyError, TypeError): raise HTTPException(409) from None
         at = (at or datetime.now(timezone.utc)).astimezone(timezone.utc)
         items = sorted((j for j in s['journeys'] if j.corridor_id == corridor_id), key=lambda j: j.id)
-        items, cursor = page(items, s, 'positions', corridor_id, limit, cursor, at.isoformat())
-        return dict(generated_at=at, positions=[estimate_schedule(j, catalog.for_journey(j), at, s.get('journey_received_at', {}).get(j.id, s['received_at']), cancelled=j.id in s.get('cancelled', []), stale=receipt_stale(s.get('journey_received_at', {}).get(j.id, s['received_at']))) for j in items], next_cursor=cursor)
+        items, cursor = page(items, s, 'positions', [corridor_id, include_corridor_binding], limit, cursor, at.isoformat())
+        return dict(generated_at=at, positions=[estimate_schedule(j, catalog.for_journey(j), at, s.get('journey_received_at', {}).get(j.id, s['received_at']), cancelled=j.id in s.get('cancelled', []), stale=receipt_stale(s.get('journey_received_at', {}).get(j.id, s['received_at'])), include_corridor_binding=include_corridor_binding) for j in items], next_cursor=cursor)
 
     @app.get('/api/v1/public/geometries/{geometry_id}', response_model=RouteGeometry)
     def geometry(geometry_id: str, version: str = Query(..., min_length=1, max_length=256)):

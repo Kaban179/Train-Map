@@ -6,7 +6,7 @@ import type {
   RouteGeometry,
   Stations,
 } from "./api";
-import { matchesSnapshot, position, sliceRouteGeometry } from "./motion";
+import { matchesSnapshot, position, sliceRouteGeometry, effectiveBinding } from "./motion";
 import {
   updateFollow,
   frozenPosition,
@@ -335,15 +335,13 @@ export default function MapView(props: Props) {
           frozen.delete(j.id);
           return null;
         }
-        const g =
-          j.geometry_id && j.geometry_version
-            ? p.geometries[j.geometry_id + "@" + j.geometry_version]
-            : undefined;
+        const binding = effectiveBinding(j);
+        const g = binding.id && binding.version ? p.geometries[binding.id + "@" + binding.version] : undefined;
         const unavailable =
           p.offline ||
           snap.stale ||
           wall - Date.parse(snap.calculated_at) > 120000;
-        const coord = frozenPosition(
+        const coord = j.corridor_binding && unavailable ? null : frozenPosition(
           frozen.get(j.id),
           snap.coordinates,
           unavailable,
@@ -362,10 +360,9 @@ export default function MapView(props: Props) {
         p.offline ||
         snap.stale ||
         wall - Date.parse(snap.calculated_at) > 120000;
-      const selectedGeometry =
-        selected?.geometry_id && selected.geometry_version
-          ? p.geometries[selected.geometry_id + "@" + selected.geometry_version]
-          : undefined;
+      const selectedBinding = selected ? effectiveBinding(selected) : undefined;
+      const selectedGeometry = selectedBinding?.id && selectedBinding.version
+        ? p.geometries[selectedBinding.id + "@" + selectedBinding.version] : undefined;
       const route = m.getSource("selected-route") as GeoJSONSource | undefined;
       if (
         route &&
@@ -373,12 +370,12 @@ export default function MapView(props: Props) {
           selectedGeometry !== previousGeometry ||
           selected !== previousSelected)
       ) {
-        const stops = selected?.stops || [];
+        const stops = selected ? effectiveBinding(selected, selectedGeometry).stops : [];
         const valid =
           selected &&
           selectedGeometry &&
-          selectedGeometry.id === selected.geometry_id &&
-          selectedGeometry.version === selected.geometry_version &&
+          selectedGeometry.id === selectedBinding?.id &&
+          selectedGeometry.version === selectedBinding?.version &&
           stops.length >= 2 &&
           stops.every(
             (stop, i) =>
@@ -436,7 +433,7 @@ export default function MapView(props: Props) {
           selectedCoord,
           p.follow,
           manualStop.current,
-          unavailable || !verifiedBinding(selected, snap, selectedGeometry),
+          unavailable || !verifiedBinding(selectedBinding ? { geometry_id: selectedBinding.id, geometry_version: selectedBinding.version } : undefined, snap, selectedGeometry) || !selected || !snap || !matchesSnapshot(selected, snap),
           getFollowPadding(m.getContainer()),
           {
             width: m.getContainer().clientWidth,

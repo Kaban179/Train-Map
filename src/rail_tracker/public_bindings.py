@@ -4,6 +4,7 @@ This assigns a reference line, not a physical track or an observed position.
 """
 import hashlib
 import json
+import math
 from pathlib import Path
 
 from .public_geometry import GeometryCatalog, coordinates_checksum
@@ -77,7 +78,7 @@ class ReferenceCatalog(GeometryCatalog):
         direction, measures = match
         if (journey.geometry_id, journey.geometry_version) != ('moscow-klin-reference-' + direction, self.version):
             return None
-        if any(s.chainage_m is None or abs(s.chainage_m - m) > 1e-6 for s, m in zip(journey.stops, measures)):
+        if any(s.chainage_m is None or not math.isfinite(s.chainage_m) or abs(s.chainage_m - m) > 1e-6 for s, m in zip(journey.stops, measures)):
             return None
         return self.get(journey.geometry_id, journey.geometry_version)
 
@@ -124,3 +125,110 @@ def raw_response_allows_binding(raw, journey):
 def bind_thread(catalog, journey, raw):
     """Bind a normalized dated thread only after the raw-response guard."""
     return catalog.bind_journey(journey) if raw_response_allows_binding(raw, journey) else journey
+
+
+def load_axis_catalog(path, root=ROOT):
+    """Load a reviewed schedule reference axis, with pinned evidence."""
+    root = Path(root).resolve()
+    policy = json.loads(Path(path).read_text(encoding='utf-8'))
+    required = {'corridor_id', 'geometry_prefix', 'version', 'geometry_file', 'stations_file', 'evidence_file', 'source_sha256', 'stations', 'segments', 'imported_at', 'legacy_reference'}
+    if set(policy) != required or not all(isinstance(policy[k], str) and policy[k] for k in ('corridor_id', 'geometry_prefix', 'version')):
+        raise ValueError('invalid axis policy')
+    if not isinstance(policy['imported_at'], str) or type(policy['legacy_reference']) is not bool:
+        raise ValueError('invalid axis metadata')
+    sources = {}
+    for key in ('geometry_file', 'stations_file', 'evidence_file'):
+        name = policy[key]
+        if not isinstance(name, str) or name not in policy['source_sha256']:
+            raise ValueError('invalid source')
+        source = (root / name).resolve()
+        if not source.is_relative_to(root) or hashlib.sha256(source.read_bytes()).hexdigest() != policy['source_sha256'][name]:
+            raise ValueError('reference source changed')
+        sources[key] = json.loads(source.read_text(encoding='utf-8'))
+    if set(policy['source_sha256']) != {policy[k] for k in ('geometry_file', 'stations_file', 'evidence_file')}:
+        raise ValueError('invalid source set')
+    stations = policy['stations']
+    actual = [{'station_id': x['properties']['provider_code'], 'chainage_m': x['properties']['chainage_m']} for x in sources['stations_file']['features'] if x['properties']['reviewed']]
+    if stations != actual or len(stations) < 2 or any(set(x) != {'station_id', 'chainage_m'} for x in stations):
+        raise ValueError('station evidence mismatch')
+    codes = [x['station_id'] for x in stations]
+    measures = [x['chainage_m'] for x in stations]
+    if len(set(codes)) != len(codes) or any(not isinstance(x, str) or not x for x in codes) or any(type(x) not in (int, float) or not math.isfinite(x) for x in measures) or any(a >= b for a, b in zip(measures, measures[1:])):
+        raise ValueError('ambiguous station mapping')
+    if policy['segments'] != [list(pair) for pair in zip(codes, codes[1:])]:
+        raise ValueError('unreviewed station segment')
+    feature, evidence = sources['geometry_file'], sources['evidence_file']
+    coords = feature['geometry']['coordinates']
+    ids = list(map(str, feature['properties']['osm_node_ids']))
+    nodes = dict(zip(ids, coords))
+    length = sum(distance(a, b) for a, b in zip(coords, coords[1:]))
+    if measures[0] < 0 or measures[-1] > length or len(ids) != len(nodes):
+        raise ValueError('invalid axis measures')
+    geometries, topology = [], {}
+    for direction in ('forward', 'reverse'):
+        ordered_coords = coords if direction == 'forward' else list(reversed(coords))
+        ordered_ids = ids if direction == 'forward' else list(reversed(ids))
+        key = (policy['geometry_prefix'] + '-' + direction, policy['version'])
+        geometries.append(dict(id=key[0], version=key[1], coordinates=ordered_coords, length_m=length, provenance='osm', license='ODbL-1.0', imported_at=policy['imported_at'], checksum=coordinates_checksum(ordered_coords), verified=True))
+        topology[key] = dict(ordered_nodes=ordered_ids, nodes=nodes, edges=evidence['source_edges'])
+    legacy = load_reference_catalog(root) if policy['legacy_reference'] else None
+    return AxisCatalog(geometries, topology, dict(zip(codes, measures)), length, policy, legacy)
+
+
+class AxisCatalog(GeometryCatalog):
+    def __init__(self, geometries, topology, stations, length, policy, legacy=None):
+        super().__init__(geometries, topology=topology)
+        self.stations, self.length, self.policy, self.legacy = stations, length, policy, legacy
+
+    def get(self, geometry_id, version):
+        return super().get(geometry_id, version) or (self.legacy.get(geometry_id, version) if self.legacy else None)
+
+    def _match(self, journey):
+        if journey.corridor_id != self.policy['corridor_id'] or any(s.kind != 'stop' for s in journey.stops):
+            return None
+        pattern = [s.station_id for s in journey.stops]
+        if len(set(pattern)) != len(pattern):
+            return None
+        indexes = [i for i, code in enumerate(pattern) if code in self.stations]
+        if len(indexes) < 2 or indexes != list(range(indexes[0], indexes[-1] + 1)):
+            return None
+        measures = [self.stations[pattern[i]] for i in indexes]
+        if all(a < b for a, b in zip(measures, measures[1:])):
+            direction = 'forward'
+        elif all(a > b for a, b in zip(measures, measures[1:])):
+            direction = 'reverse'
+            measures = [self.length - x for x in measures]
+        else:
+            return None
+        return indexes, measures, self.policy['geometry_prefix'] + '-' + direction
+
+    def bind_journey(self, journey):
+        match = self._match(journey)
+        if match is None or journey.geometry_id is not None or journey.corridor_binding is not None:
+            return journey
+        indexes, measures, geometry_id = match
+        data = journey.model_dump()
+        if len(indexes) == len(journey.stops):
+            data.update(geometry_id=geometry_id, geometry_version=self.policy['version'])
+            for i, measure in zip(indexes, measures):
+                data['stops'][i]['chainage_m'] = measure
+        else:
+            data['corridor_binding'] = dict(geometry_id=geometry_id, geometry_version=self.policy['version'], start_sequence=journey.stops[indexes[0]].sequence, end_sequence=journey.stops[indexes[-1]].sequence, chainages_m=measures)
+        return type(journey).model_validate(data)
+
+    def for_journey(self, journey):
+        if self.legacy and journey.corridor_binding is None and (journey.geometry_id, journey.geometry_version) in self.legacy.geometries:
+            return self.legacy.for_journey(journey)
+        match = self._match(journey)
+        if not match:
+            return None
+        indexes, measures, geometry_id = match
+        key = (geometry_id, self.policy['version'])
+        if len(indexes) == len(journey.stops):
+            if journey.corridor_binding is not None or (journey.geometry_id, journey.geometry_version) != key or any(s.chainage_m is None or not math.isfinite(s.chainage_m) or abs(s.chainage_m - m) > 1e-6 for s, m in zip(journey.stops, measures)):
+                return None
+        else:
+            b = journey.corridor_binding
+            if b is None or (b.geometry_id, b.geometry_version) != key or (b.start_sequence, b.end_sequence) != (journey.stops[indexes[0]].sequence, journey.stops[indexes[-1]].sequence) or len(b.chainages_m) != len(measures) or any(not math.isfinite(a) or abs(a-b) > 1e-6 for a, b in zip(b.chainages_m, measures)):
+                return None
+        return self.get(*key)

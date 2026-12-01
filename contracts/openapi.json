@@ -33,6 +33,45 @@
         "title": "Corridor",
         "type": "object"
       },
+      "CorridorBinding": {
+        "additionalProperties": false,
+        "properties": {
+          "chainages_m": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Chainages M",
+            "type": "array"
+          },
+          "end_sequence": {
+            "minimum": 0.0,
+            "title": "End Sequence",
+            "type": "integer"
+          },
+          "geometry_id": {
+            "title": "Geometry Id",
+            "type": "string"
+          },
+          "geometry_version": {
+            "title": "Geometry Version",
+            "type": "string"
+          },
+          "start_sequence": {
+            "minimum": 0.0,
+            "title": "Start Sequence",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "geometry_id",
+          "geometry_version",
+          "start_sequence",
+          "end_sequence",
+          "chainages_m"
+        ],
+        "title": "CorridorBinding",
+        "type": "object"
+      },
       "CorridorsResponse": {
         "additionalProperties": false,
         "properties": {
@@ -157,6 +196,16 @@
           "category": {
             "title": "Category",
             "type": "string"
+          },
+          "corridor_binding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CorridorBinding"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "corridor_id": {
             "title": "Corridor Id",
@@ -626,6 +675,17 @@
               }
             ],
             "title": "Missing Reason"
+          },
+          "schedule_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule Revision"
           },
           "source": {
             "const": "yandex",
@@ -2846,6 +2906,16 @@
           },
           {
             "in": "query",
+            "name": "include_corridor_binding",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Corridor Binding",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -2998,6 +3068,16 @@
               "title": "Journey Id",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "include_corridor_binding",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Corridor Binding",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -3124,6 +3204,16 @@
             "schema": {
               "title": "Corridor Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_corridor_binding",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Corridor Binding",
+              "type": "boolean"
             }
           },
           {

@@ -1,4 +1,5 @@
 from datetime import date, datetime, timezone
+from math import isfinite
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, Field, AwareDatetime, field_validator, model_validator
@@ -38,6 +39,21 @@ class StopCall(Model):
     arrival_utc: AwareDatetime | None
     departure_utc: AwareDatetime | None
 
+class CorridorBinding(Model):
+    geometry_id: str
+    geometry_version: str
+    start_sequence: int = Field(ge=0)
+    end_sequence: int = Field(ge=0)
+    chainages_m: list[float]
+
+    @model_validator(mode='after')
+    def valid_span(self):
+        if not self.geometry_id or not self.geometry_version or self.end_sequence <= self.start_sequence:
+            raise ValueError('invalid binding span')
+        if len(self.chainages_m) < 2 or any(not isfinite(x) or x < 0 for x in self.chainages_m) or any(a >= b for a, b in zip(self.chainages_m, self.chainages_m[1:])):
+            raise ValueError('invalid binding chainages')
+        return self
+
 class Journey(Model):
     id: str = Field(description='Stable internal identity; never derived solely from upstream UID')
     corridor_id: str
@@ -50,10 +66,17 @@ class Journey(Model):
     geometry_id: str | None
     geometry_version: str | None
     stops: list[StopCall]
+    corridor_binding: CorridorBinding | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode='after')
     def ordered_stops(self):
         if (self.geometry_id is None) != (self.geometry_version is None): raise ValueError('geometry id and version must be paired')
+        if self.corridor_binding is not None:
+            if self.geometry_id is not None:
+                raise ValueError('partial binding cannot have legacy geometry')
+            indexes = [i for i, stop in enumerate(self.stops) if stop.sequence in (self.corridor_binding.start_sequence, self.corridor_binding.end_sequence)]
+            if len(indexes) != 2 or indexes[0] >= indexes[1] or indexes[1] - indexes[0] + 1 != len(self.corridor_binding.chainages_m):
+                raise ValueError('binding span does not match stops')
         previous = None
         previous_chainage = -1.0
         previous_sequence = -1
@@ -163,6 +186,7 @@ class StatusResponse(Model):
     coverage: list[CoverageStatus]
 
 class PublicPositionSnapshot(PositionSnapshot):
+    schedule_revision: str | None = Field(default=None, exclude_if=lambda value: value is None)
     source: Literal["yandex"]
     method: Literal["schedule_estimate"] | None
 
@@ -209,13 +233,13 @@ errors = {400: {'model': ErrorResponse}, 409: {'model': ErrorResponse}, 429: {'m
 @app.get('/api/v1/public/corridors', response_model=CorridorsResponse, responses=errors)
 def corridors(limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
 @app.get('/api/v1/public/journeys', response_model=JourneysResponse, responses=errors)
-def journeys(corridor_id: str, limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
+def journeys(corridor_id: str, include_corridor_binding: bool = False, limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
 @app.get('/api/v1/public/schedule-observations', response_model=ScheduleObservationsResponse, responses=errors)
 def schedule_observations(corridor_id: str, limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
 @app.get('/api/v1/public/journeys/{journey_id}', response_model=Journey, responses=errors)
-def journey(journey_id: str): raise NotImplementedError
+def journey(journey_id: str, include_corridor_binding: bool = False): raise NotImplementedError
 @app.get('/api/v1/public/positions', response_model=PublicPositionsResponse, responses=errors)
-def public_positions(corridor_id: str, at: AwareDatetime | None = None, limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
+def public_positions(corridor_id: str, include_corridor_binding: bool = False, at: AwareDatetime | None = None, limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
 @app.get('/api/v1/public/geometries/{geometry_id}', response_model=RouteGeometry, responses=errors)
 def geometry(geometry_id: str, version: str): raise NotImplementedError
 @app.get('/api/v1/public/status', response_model=StatusResponse, responses=errors)
