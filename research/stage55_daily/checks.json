@@ -621,5 +621,134 @@
       },
       "extra_attempts_since_original_failure": 130
     }
+  },
+  "recheck_20261204": {
+    "runtime": {
+      "checked_utc": "2026-12-04T20:22:10.6990132Z",
+      "pids": {
+        "api": 22768,
+        "started": "2026-12-04T20:14:11.5058858Z",
+        "scheduler": 15676
+      },
+      "api_positions_http": 200,
+      "first_page_count": 100,
+      "first_page_coordinates": 0,
+      "first_page_stale": 76,
+      "status": {
+        "quota": {
+          "used": 371,
+          "remaining": null,
+          "blocked": false,
+          "next_available_at": null
+        },
+        "slices": [
+          {
+            "corridor": "moscow-klin",
+            "day": "2026-12-03",
+            "attempted": "2026-12-02T12:06:21.51259+03:00",
+            "succeeded": true
+          },
+          {
+            "corridor": "moscow-klin",
+            "day": "2026-12-04",
+            "attempted": "2026-12-04T23:14:12.522029+03:00",
+            "succeeded": true
+          },
+          {
+            "corridor": "moscow-klin",
+            "day": "2026-12-05",
+            "attempted": "2026-12-04T23:14:12.522029+03:00",
+            "succeeded": true
+          }
+        ],
+        "progress": [
+          {
+            "corridor": "moscow-klin",
+            "day": "2026-12-03",
+            "stage": "complete",
+            "reason": null,
+            "next_attempt": "2026-12-02T23:54:10.36669+03:00"
+          },
+          {
+            "corridor": "moscow-klin",
+            "day": "2026-12-04",
+            "stage": "threads",
+            "reason": "cycle_limit",
+            "next_attempt": "2026-12-04T23:19:12.522029+03:00"
+          },
+          {
+            "corridor": "moscow-klin",
+            "day": "2026-12-05",
+            "stage": "complete",
+            "reason": null,
+            "next_attempt": "2026-12-04T23:19:12.522029+03:00"
+          }
+        ]
+      },
+      "note": "Concurrent scheduler: quota changes cannot be attributed to API reads."
+    },
+    "assets": {
+      "checked_at": "2026-12-04T20:19:02.864347+00:00",
+      "results": [
+        {
+          "url": "http://127.0.0.1:8000/assets/index-BYWwrDFi.js",
+          "status": 200,
+          "bytes": 1309241
+        },
+        {
+          "url": "http://127.0.0.1:8000/assets/index-BymJYgPo.css",
+          "status": 200,
+          "bytes": 76481
+        },
+        {
+          "url": "http://127.0.0.1:8000/styles/bright.json",
+          "status": 200,
+          "bytes": 53903
+        },
+        {
+          "url": "http://127.0.0.1:8000/styles/dark.json",
+          "status": 200,
+          "bytes": 23023
+        },
+        {
+          "url": "https://tiles.openfreemap.org/backup_planet",
+          "status": 200,
+          "bytes": 19261
+        },
+        {
+          "url": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/10/617/318.pbf",
+          "status": 200,
+          "bytes": 91127
+        },
+        {
+          "url": "https://tiles.openfreemap.org/sprites/ofm_f384/ofm.json",
+          "status": 200,
+          "bytes": 27737
+        },
+        {
+          "url": "https://tiles.openfreemap.org/sprites/ofm_f384/ofm.png",
+          "status": 200,
+          "bytes": 49454
+        },
+        {
+          "url": "https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/1024-1279.pbf",
+          "status": 200,
+          "bytes": 125222
+        }
+      ],
+      "scope": "HTTP asset availability only; not visual rendering",
+      "note": "Default Python User-Agent received 403; identifying TrainMapLocalCheck/1.0 accepted."
+    },
+    "reviewer_observation": {
+      "agent": "verify_stage55",
+      "model": "gpt-6.1-terra",
+      "reasoning": "medium",
+      "positions": 454,
+      "coordinates": 20,
+      "stale": 342,
+      "outside_coverage": 73,
+      "insufficient_geometry": 19,
+      "note": "Independent live pagination; calculated positions, not GPS."
+    }
   }
 }
