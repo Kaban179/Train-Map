@@ -750,5 +750,32 @@
       "insufficient_geometry": 19,
       "note": "Independent live pagination; calculated positions, not GPS."
     }
+  },
+  "old_journeys_fix_20261204": {
+    "reason": "retained prior-day scope contained earlier-origin finished journeys",
+    "live_note": "Local API check; time approximate, no claim of GPS or 24/7.",
+    "journeys": 127,
+    "positions": 127,
+    "matching_ids": true,
+    "coordinates": 6,
+    "service_dates": {
+      "2026-12-03": 15,
+      "2026-12-04": 93,
+      "2026-12-05": 19
+    },
+    "quota_used": 371,
+    "quota_blocked": false,
+    "targeted_test": "passed",
+    "full_tests": "197 passed, 2 skipped (Windows), 1 StarletteDeprecationWarning",
+    "acceptance": {"verdict": "PASS", "reviewer": "independent gpt-6.1-terra medium", "focused_tests": 17, "live_journeys": 127, "live_positions": 127, "ids_and_revisions_match": true, "coordinates": 16},
+    "contracts_check": "PASS",
+    "diff_check": "PASS",
+    "hashes_sha256": {
+      "src/rail_tracker/public_api.py": "a141f977e8656b3af345f329ed74e024c85076125a3034b389a304333548bb36",
+      "tests/test_public_scopes.py": "bf0ffced8435aa6e5cd7c0fba357bbc7f72335b1f94101d1e18cdad566a1b6d6",
+      "docs/api.md": "05f007da76a3e7cff135474a42a347d2cb3f000ac4cf403a683fab806602beca",
+      "docs/CONTRACTS.md": "7579a6ce6b4c2061d618fbf80a5bfd398d39ef77c92746745f9eebec9c7e1b09"
+    },
+    "live_day": "2026-12-04"
   }
 }

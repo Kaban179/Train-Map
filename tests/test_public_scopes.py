@@ -105,3 +105,48 @@ def test_prune_disabled_migrates_legacy_without_losing_active_metadata(tmp_path)
     assert store.read() is None
     with store.connect() as db:
         assert db.execute('SELECT count(*) FROM snapshots').fetchone()[0] == 0
+
+
+def test_api_filters_finished_prior_days_but_keeps_overnight_and_cursor_day(tmp_path, monkeypatch):
+    import asyncio
+    import httpx
+    import rail_tracker.public_api as api
+
+    class Clock(datetime):
+        value = datetime(2026, 12, 4, 10, tzinfo=timezone.utc)
+        @classmethod
+        def now(cls, tz=None):
+            return cls.value.astimezone(tz) if tz else cls.value.replace(tzinfo=None)
+
+    monkeypatch.setattr(api, 'datetime', Clock)
+    store = PublicStore(tmp_path / 'old.sqlite')
+    def journey(identifier, end):
+        stop = dict(station_id='s', sequence=0, timezone='Europe/Moscow', kind='stop', chainage_m=None, arrival_utc=end, departure_utc=None)
+        return dict(id=identifier, corridor_id='moscow-klin', service_date='2026-12-02', origin_timezone='UTC', train_number='1', category='train', schedule_revision='r', geometry_id=None, geometry_version=None, stops=[stop])
+    incomplete = journey('incomplete', '2026-12-02T12:00:00Z')
+    incomplete['stops'].append(dict(incomplete['stops'][0], sequence=1, arrival_utc=None))
+    store.scoped('moscow-klin', '2026-12-03').publish([
+        journey('old', '2026-12-03T20:59:59Z'),
+        journey('boundary', '2026-12-03T21:00:00Z'),
+        journey('unknown', None),
+        incomplete,
+        journey('overnight', '2026-12-03T21:30:00Z'),
+        journey('later', '2026-12-04T22:00:00Z'),
+    ], Clock.value)
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=api.create_app(store, corridor_zones={'moscow-klin': 'Europe/Moscow'})), base_url='http://test') as client:
+            params = {'corridor_id': 'moscow-klin'}
+            rows = (await client.get('/api/v1/public/journeys', params=params)).json()['journeys']
+            assert {j['id'] for j in rows} == {'boundary', 'unknown', 'incomplete', 'overnight', 'later'}
+            assert (await client.get('/api/v1/public/journeys/old')).status_code == 404
+            positions = (await client.get('/api/v1/public/positions', params=params)).json()['positions']
+            assert {p['journey_id'] for p in positions} == {'boundary', 'unknown', 'incomplete', 'overnight', 'later'}
+            historic = (await client.get('/api/v1/public/positions', params={**params, 'at': '2026-12-03T12:00:00Z'})).json()['positions']
+            assert {p['journey_id'] for p in historic} == {'old', 'boundary', 'unknown', 'incomplete', 'overnight', 'later'}
+            first = (await client.get('/api/v1/public/journeys', params={**params, 'limit': 1})).json()
+            position_page = (await client.get('/api/v1/public/positions', params={**params, 'limit': 1})).json()
+            Clock.value = datetime(2026, 12, 4, 21, tzinfo=timezone.utc)
+            assert (await client.get('/api/v1/public/journeys', params={**params, 'limit': 1, 'cursor': first['next_cursor']})).status_code == 409
+            assert (await client.get('/api/v1/public/positions', params={**params, 'limit': 1, 'cursor': position_page['next_cursor']})).status_code == 200
+            assert {j['id'] for j in (await client.get('/api/v1/public/journeys', params=params)).json()['journeys']} == {'later', 'unknown', 'incomplete'}
+    asyncio.run(check())

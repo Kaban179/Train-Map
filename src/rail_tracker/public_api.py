@@ -6,6 +6,7 @@ import os
 import json as _json
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
 from uuid import uuid4
 from collections import OrderedDict
 from threading import Lock
@@ -28,7 +29,7 @@ def default_corridors():
     return [dict(id=c['id'], name=c['name'], station_ids=c['stations'], coverage_version=c['coverage_version']) for c in load_corridors(os.environ.get('RAIL_PUBLIC_CONFIG', str(Path(__file__).resolve().parents[2] / 'configs/corridors.json')))]
 
 
-def create_app(store=None, geometry_catalog=None, corridors=None):
+def create_app(store=None, geometry_catalog=None, corridors=None, corridor_zones=None):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     catalog_path = os.environ.get('RAIL_PUBLIC_GEOMETRY_CATALOG')
     if geometry_catalog is not None:
@@ -39,6 +40,21 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
         from .public_config import CorridorCatalog, load_corridors, DEFAULT_CONFIG
         catalog = CorridorCatalog(load_corridors(os.environ.get('RAIL_PUBLIC_CONFIG', DEFAULT_CONFIG)))
     configured_corridors = [Corridor.model_validate(c) for c in (default_corridors() if corridors is None else corridors)]
+    if corridor_zones is None:
+        from .public_config import load_corridors, DEFAULT_CONFIG
+        corridor_zones = {c['id']: c['timezone'] for c in load_corridors(os.environ.get('RAIL_PUBLIC_CONFIG', DEFAULT_CONFIG))}
+
+    def visible(journey, at):
+        zone = ZoneInfo(corridor_zones.get(journey.corridor_id, journey.origin_timezone))
+        day = at.astimezone(zone).date()
+        if not journey.stops or (journey.stops[-1].arrival_utc is None and journey.stops[-1].departure_utc is None):
+            return True
+        moments = [t for stop in journey.stops for t in (stop.arrival_utc, stop.departure_utc) if t is not None]
+        return not moments or max(moments).astimezone(zone).date() >= day
+
+    def day_key(corridor_id, at, journeys):
+        zones = {corridor_zones.get(corridor_id, j.origin_timezone) for j in journeys if j.corridor_id == corridor_id}
+        return sorted([zone, at.astimezone(ZoneInfo(zone)).date().isoformat()] for zone in zones)
 
     active_ids = {c.id for c in configured_corridors} if store is None or corridors is not None else None
     public_store = store
@@ -174,8 +190,9 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
     @app.get('/api/v1/public/journeys', response_model=JourneysResponse)
     def journeys(corridor_id: str = Query(..., min_length=1, max_length=256), include_corridor_binding: bool = False, limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
         s = read(corridor_id)
-        items = sorted((j for j in s['journeys'] if j.corridor_id == corridor_id), key=lambda j: j.id)
-        items, cursor = page(items, s, 'journeys', [corridor_id, include_corridor_binding], limit, cursor)
+        now = datetime.now(timezone.utc)
+        items = sorted((j for j in s['journeys'] if j.corridor_id == corridor_id and visible(j, now)), key=lambda j: j.id)
+        items, cursor = page(items, s, 'journeys', [corridor_id, include_corridor_binding, day_key(corridor_id, now, s['journeys'])], limit, cursor)
         return dict(journeys=[j if include_corridor_binding else j.model_copy(update={'corridor_binding': None}) for j in items], next_cursor=cursor)
 
     @app.get('/api/v1/public/schedule-observations', response_model=ScheduleObservationsResponse)
@@ -188,7 +205,8 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
 
     @app.get('/api/v1/public/journeys/{journey_id}', response_model=Journey)
     def journey(journey_id: str, include_corridor_binding: bool = False):
-        item = next((j for j in read()['journeys'] if j.id == journey_id), None)
+        now = datetime.now(timezone.utc)
+        item = next((j for j in read()['journeys'] if j.id == journey_id and visible(j, now)), None)
         if item is None: raise HTTPException(404)
         return item if include_corridor_binding else item.model_copy(update={'corridor_binding': None})
 
@@ -201,7 +219,7 @@ def create_app(store=None, geometry_catalog=None, corridors=None):
                 if at.tzinfo is None or at.utcoffset() is None: raise ValueError()
             except (ValueError, KeyError, TypeError): raise HTTPException(409) from None
         at = (at or datetime.now(timezone.utc)).astimezone(timezone.utc)
-        items = sorted((j for j in s['journeys'] if j.corridor_id == corridor_id), key=lambda j: j.id)
+        items = sorted((j for j in s['journeys'] if j.corridor_id == corridor_id and visible(j, at)), key=lambda j: j.id)
         items, cursor = page(items, s, 'positions', [corridor_id, include_corridor_binding], limit, cursor, at.isoformat())
         return dict(generated_at=at, positions=[estimate_schedule(j, catalog.for_journey(j), at, s.get('journey_received_at', {}).get(j.id, s['received_at']), cancelled=j.id in s.get('cancelled', []), stale=receipt_stale(s.get('journey_received_at', {}).get(j.id, s['received_at'])), include_corridor_binding=include_corridor_binding) for j in items], next_cursor=cursor)
 
