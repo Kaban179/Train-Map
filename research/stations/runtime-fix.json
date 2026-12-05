@@ -1,0 +1,17 @@
+{
+  "checked_at": "2026-12-05T11:41:39.4806438Z",
+  "scheduler_pid": 22488,
+  "last_success": "2026-12-04T21:05:06.89086Z",
+  "today_slice_succeeded_at": "2026-12-05T11:38:18.887395Z",
+  "background_stage": "threads",
+  "total_positions": 173,
+  "suburban_positions": 148,
+  "suburban_coordinates": 11,
+  "located_source_received_times": [
+    "2026-12-04T21:05:06.89086Z"
+  ],
+  "missing": {
+    "outside_coverage": 47,
+    "insufficient_geometry": 90
+  }
+}

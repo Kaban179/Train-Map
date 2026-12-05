@@ -1,0 +1,9 @@
+{
+  "files": {
+    "frontend/src/MapView.tsx": "07157265e4fbcbbbe00d3f6aed9f709af1734602c33fbdbee24aa18c2fbc88b4",
+    "docs/PROJECT_PLAN.md": "1dbae6006ac151627bb9e241d4c70c8908bb22f8898813a3b9a39fd122711bf0",
+    "docs/mapping.md": "a0d7ed22bcf3d86726730dc6fcf7867cd6db9d29374b9444e5b1c5116bc5287f",
+    "docs/verification.md": "24cfdbf34581ef91bfc5af38206f4c15014160b0b01501fda1da8939b17c46a1",
+    "research/stations/runtime-fix.json": "08958d1597f0f4c0a64ee0e34108ed8e620de0a32cc1dd83807b3a35de975032"
+  }
+}

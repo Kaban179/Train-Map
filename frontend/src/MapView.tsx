@@ -50,6 +50,8 @@ function getFollowPadding(container: HTMLElement) {
   return padding;
 }
 const cartographicData = JSON.parse(cartographicStationsJson) as GeoJSON.FeatureCollection<GeoJSON.Point>;
+const RAIL_MIN_ZOOM = 9;
+
 function stationLayers(stations: Stations) {
   const old = stations as GeoJSON.FeatureCollection<GeoJSON.Point>;
   const used = new Set<number>();
@@ -156,16 +158,21 @@ export default function MapView(props: Props) {
     m.on("style.load", async () => {
       const dark = latest.current.dark;
       for (const id of dark
-        ? ["railway_transit", "railway_minor", "railway"]
+        ? ["railway_transit", "railway_transit_dashline", "railway_minor", "railway_minor_dashline", "railway", "railway_dashline"]
         : [
             "tunnel-railway",
             "railway-transit",
             "railway-service",
             "railway",
             "bridge-railway",
+            "railway-transit-hatching",
+            "railway-service-hatching",
+            "railway-hatching",
+            "bridge-railway-hatching",
           ]) {
         if (m.getLayer(id)) {
-          if (dark) m.setLayerZoomRange(id, 6, 24);
+          m.setLayerZoomRange(id, RAIL_MIN_ZOOM, 24);
+          if (id.includes("hatching") || id.includes("dashline")) continue;
           m.setPaintProperty(id, "line-color", dark ? "#e6b85b" : "#6b7280");
           m.setPaintProperty(id, "line-width", [
             "interpolate",
@@ -192,6 +199,7 @@ export default function MapView(props: Props) {
               id: "corridor",
               type: "line",
               source: "corridor",
+              minzoom: RAIL_MIN_ZOOM,
               layout: { "line-cap": "round", "line-join": "round" },
               paint: {
                 "line-color": dark ? "#ffe08a" : "#4b5563",
@@ -213,7 +221,7 @@ export default function MapView(props: Props) {
       }
       if (!m.getSource("cartographic-stations")) {
         m.addSource("cartographic-stations", { type: "geojson", data: stationLayers(latest.current.stations).extra });
-        m.addLayer({ id: "cartographic-stations", type: "circle", source: "cartographic-stations", minzoom: 7,
+        m.addLayer({ id: "cartographic-stations", type: "circle", source: "cartographic-stations", minzoom: RAIL_MIN_ZOOM,
           paint: { "circle-radius": ["case", ["==", ["get", "kind"], "terminal"], 7, ["==", ["get", "kind"], "halt"], 2.5, 4],
             "circle-color": ["case", ["==", ["get", "kind"], "halt"], "#111111", "#d34b3f"],
             "circle-stroke-color": "#fff", "circle-stroke-width": 1 } });
@@ -230,6 +238,7 @@ export default function MapView(props: Props) {
           id: "stations",
           type: "circle",
           source: "stations",
+          minzoom: RAIL_MIN_ZOOM,
           paint: {
             "circle-radius": ["case", ["==", ["get", "kind"], "terminal"], 7, ["==", ["get", "kind"], "halt"], 2.5, 4],
             "circle-color": ["case", ["==", ["get", "kind"], "halt"], "#111111", "#d34b3f"],
