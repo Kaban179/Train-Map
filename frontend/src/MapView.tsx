@@ -172,7 +172,11 @@ export default function MapView(props: Props) {
           ]) {
         if (m.getLayer(id)) {
           m.setLayerZoomRange(id, RAIL_MIN_ZOOM, 24);
-          if (id.includes("hatching") || id.includes("dashline")) continue;
+          if (dark && id.includes("dashline")) {
+            m.setLayoutProperty(id, "visibility", "none");
+            continue;
+          }
+          if (id.includes("hatching")) continue;
           m.setPaintProperty(id, "line-color", dark ? "#e6b85b" : "#6b7280");
           m.setPaintProperty(id, "line-width", [
             "interpolate",
