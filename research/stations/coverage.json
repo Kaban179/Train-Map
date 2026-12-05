@@ -1,0 +1,91 @@
+{
+  "feature_count": 4204,
+  "route_checks": {
+    "10309185": {
+      "stops": 26,
+      "missing_within_350m": [],
+      "name_mismatches": [
+        "белорусская"
+      ]
+    },
+    "10309306": {
+      "stops": 37,
+      "missing_within_350m": [],
+      "name_mismatches": [
+        "курская"
+      ]
+    },
+    "16213700": {
+      "stops": 37,
+      "missing_within_350m": [],
+      "name_mismatches": [
+        "зеленоград-крюково"
+      ]
+    },
+    "16272077": {
+      "stops": 35,
+      "missing_within_350m": [],
+      "name_mismatches": [
+        "белорусская",
+        "курская",
+        "очаково"
+      ]
+    },
+    "6548266": {
+      "stops": 31,
+      "missing_within_350m": [],
+      "name_mismatches": []
+    }
+  },
+  "method": "Each OSM route stop_position is compared to station/halt points within 350 m; exact names checked after normalizing ё. Distance-only matches require review.",
+  "visual": "Coordinator inspected light/dark map and old Фроловское interaction on 2026-12-05.",
+  "bounded_input": {
+    "source_objects": 3306,
+    "eligible": 2952,
+    "missing_after_dedup": [],
+    "bbox": [
+      53,
+      29,
+      60.1,
+      40.5
+    ],
+    "timestamp_osm_base": "2026-12-05T11:09:57Z"
+  },
+  "mainline_spot_check": {
+    "source": "https://rlw.gov.ru/storage/document/document_file/2026-08/24/leningradskaa.pdf",
+    "names": [
+      "Крюково",
+      "Клин",
+      "Тверь",
+      "Лихославль",
+      "Спирово",
+      "Вышний Волочёк",
+      "Бологое-Московское",
+      "Угловка",
+      "Окуловка",
+      "Боровёнка",
+      "Торбино",
+      "Малая Вишера",
+      "Чудово-Московское",
+      "Любань",
+      "Тосно",
+      "Колпино",
+      "Санкт-Петербург-Главный"
+    ],
+    "missing": [],
+    "northward_latitude_order": true,
+    "note": "Selected major stations, not an exhaustive list of halts."
+  },
+  "resolved_aliases": {
+    "белорусская": "Москва-Пассажирская-Смоленская (47–68 м)",
+    "курская": "Москва-Пассажирская-Курская (16–56 м)",
+    "зеленоград-крюково": "Крюково (13 м)",
+    "очаково": "Очаково I (17 м)"
+  },
+  "limitations": [
+    "Central PBF outside Overpass bbox is node-only.",
+    "Six MCD stop entries have four distinct name differences, resolved by nearby OSM aliases listed above.",
+    "OSM coverage and tags are not a guarantee of real-world completeness.",
+    "MCC relation uses current name Москва-Сити."
+  ]
+}

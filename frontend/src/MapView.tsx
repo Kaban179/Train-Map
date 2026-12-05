@@ -1,3 +1,4 @@
+import cartographicStationsJson from "./cartographic-stations.json?raw";
 import { useEffect, useRef } from "react";
 import maplibregl, { type GeoJSONSource } from "maplibre-gl";
 import type {
@@ -47,6 +48,29 @@ function getFollowPadding(container: HTMLElement) {
       Math.max(0, (detail || panel)?.right || 0) - bounds.left + 12;
   }
   return padding;
+}
+const cartographicData = JSON.parse(cartographicStationsJson) as GeoJSON.FeatureCollection<GeoJSON.Point>;
+function stationLayers(stations: Stations) {
+  const old = stations as GeoJSON.FeatureCollection<GeoJSON.Point>;
+  const used = new Set<number>();
+  const features = old.features.map((feature) => {
+    const [lon, lat] = feature.geometry.coordinates;
+    const normalize = (value: unknown) => String(value || "").toLowerCase().replace(/ё/g, "е").replace(/[^а-яa-z0-9]/g, "");
+    const name = normalize(feature.properties?.name);
+    const osmId = feature.properties?.osm_node_id && `node/${feature.properties.osm_node_id}`;
+    let best = -1, distance = 0.002;
+    cartographicData.features.forEach((candidate, i) => {
+      const [x, y] = candidate.geometry.coordinates;
+      const d = Math.hypot((x - lon) * Math.cos(lat * Math.PI / 180), y - lat);
+      const otherName = normalize(candidate.properties?.name);
+      const sameName = (name.includes("ленинградскийвокзал") && otherName === "москвапассажирская") || name === otherName || (Math.min(name.length, otherName.length) >= 5 && (name.includes(otherName) || otherName.includes(name)));
+      if (candidate.properties?.osm_id === osmId) { best = i; distance = -1; }
+      else if (sameName && d < distance) { distance = d; best = i; }
+    });
+    if (best >= 0) used.add(best);
+    return { ...feature, properties: { ...feature.properties, kind: name.includes("ленинградскийвокзал") ? "terminal" : best >= 0 ? cartographicData.features[best].properties?.kind : "station" } };
+  });
+  return { old: { type: "FeatureCollection" as const, features }, extra: { type: "FeatureCollection" as const, features: cartographicData.features.filter((_, i) => !used.has(i)) } };
 }
 export default function MapView(props: Props) {
   const container = useRef<HTMLDivElement>(null),
@@ -187,18 +211,28 @@ export default function MapView(props: Props) {
       } catch {
         /* map remains usable */
       }
+      if (!m.getSource("cartographic-stations")) {
+        m.addSource("cartographic-stations", { type: "geojson", data: stationLayers(latest.current.stations).extra });
+        m.addLayer({ id: "cartographic-stations", type: "circle", source: "cartographic-stations", minzoom: 7,
+          paint: { "circle-radius": ["case", ["==", ["get", "kind"], "terminal"], 7, ["==", ["get", "kind"], "halt"], 2.5, 4],
+            "circle-color": ["case", ["==", ["get", "kind"], "halt"], "#111111", "#d34b3f"],
+            "circle-stroke-color": "#fff", "circle-stroke-width": 1 } });
+        m.addLayer({ id: "cartographic-station-labels", type: "symbol", source: "cartographic-stations", minzoom: 11,
+          layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 11, "text-offset": [0, 1.1], "text-anchor": "top", "text-optional": true },
+          paint: { "text-color": dark ? "#eee" : "#263943", "text-halo-color": dark ? "#17242b" : "#fff", "text-halo-width": 1 } });
+      }
       if (!m.getSource("stations")) {
         m.addSource("stations", {
           type: "geojson",
-          data: latest.current.stations as GeoJSON.FeatureCollection,
+          data: stationLayers(latest.current.stations).old,
         });
         m.addLayer({
           id: "stations",
           type: "circle",
           source: "stations",
           paint: {
-            "circle-radius": 4,
-            "circle-color": "#d34b3f",
+            "circle-radius": ["case", ["==", ["get", "kind"], "terminal"], 7, ["==", ["get", "kind"], "halt"], 2.5, 4],
+            "circle-color": ["case", ["==", ["get", "kind"], "halt"], "#111111", "#d34b3f"],
             "circle-stroke-color": "#fff",
             "circle-stroke-width": 1,
           },
@@ -273,6 +307,15 @@ export default function MapView(props: Props) {
       const id = e.features?.[0]?.properties?.id;
       if (id) latest.current.onTrain(id);
     });
+    m.on("click", "cartographic-stations", (e) => {
+      if (m.queryRenderedFeatures(e.point, { layers: ["stations", "trains"] }).length) return;
+      const name = e.features?.[0]?.properties?.name;
+      if (name) {
+        const content = document.createElement("div");
+        content.textContent = `${name} — расписание недоступно`;
+        new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(content).addTo(m);
+      }
+    });
     m.on("click", "stations", (e) => {
       const id = e.features?.[0]?.properties?.provider_code;
       if (id) latest.current.onStation(id);
@@ -292,7 +335,9 @@ export default function MapView(props: Props) {
   useEffect(() => {
     const source = map.current?.getSource("stations") as
       GeoJSONSource | undefined;
-    source?.setData(props.stations as GeoJSON.FeatureCollection);
+    const layers = stationLayers(props.stations);
+    source?.setData(layers.old);
+    (map.current?.getSource("cartographic-stations") as GeoJSONSource | undefined)?.setData(layers.extra);
   }, [props.stations]);
   useEffect(() => {
     const m = map.current;

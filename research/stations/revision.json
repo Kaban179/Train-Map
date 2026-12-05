@@ -1,0 +1,12 @@
+{
+  "files": {
+    "docs/PROJECT_PLAN.md": "50b5dba11f4d7d8a1c5e48fdfa3fd372bb30042fe9bf30509d334e7e8ef73007",
+    "docs/mapping.md": "b80ac5ab35eb5ef2535529b13733a2d70716c98736bb799bfac0ff019cfea01d",
+    "docs/verification.md": "7b1f60449ed4498a1a6301ab4555d80d8748f50d11b6db147f9dfb3531a66a5e",
+    "frontend/src/MapView.tsx": "dcc51d78f84ba61826453e375442038d0c0450ae9d0ccacfc80a840bc3a0ba7f",
+    "frontend/src/cartographic-stations.json": "341500cd0c710240c899066282a91654de141b4b50deacc1f4179387959a8b3c",
+    "tools/cartographic_stations.py": "22d34545cf4bbd2bcf56dbf9cfca23f8472fa0f62a1eaa3a46e4038889586c31",
+    "research/stations/coverage.json": "79963d31c9510df7de331a90c0abdc91829c1fff903b178b7c11bd2a82d1f6c0",
+    "tools/cartographic_stations_check.py": "5f72db21c1778e8c1d0df2f647f0806c5bbae13291ece3ca4cefc44478a6d97e"
+  }
+}
