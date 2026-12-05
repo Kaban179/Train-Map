@@ -275,6 +275,7 @@ export default function MapView(props: Props) {
           id: "selected-route",
           type: "line",
           source: "selected-route",
+          minzoom: RAIL_MIN_ZOOM,
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
             "line-color": "#2474e8",
@@ -292,6 +293,7 @@ export default function MapView(props: Props) {
           id: "train-halo",
           type: "circle",
           source: "trains",
+          minzoom: RAIL_MIN_ZOOM,
           filter: ["==", ["get", "selected"], true],
           paint: {
             "circle-radius": 16,
@@ -303,6 +305,7 @@ export default function MapView(props: Props) {
           id: "trains",
           type: "circle",
           source: "trains",
+          minzoom: RAIL_MIN_ZOOM,
           paint: {
             "circle-radius": ["case", ["get", "selected"], 9, 5],
             "circle-color": "#2474e8",
@@ -369,6 +372,10 @@ export default function MapView(props: Props) {
     let byJourney = new Map<string, Journey>();
     const frozen = new Map<string, [number, number]>();
     let marker: maplibregl.Marker | null = null;
+    const updateMarkerVisibility = () => {
+      if (marker) marker.getElement().style.display = m.getZoom() < RAIL_MIN_ZOOM ? "none" : "";
+    };
+    m.on("zoom", updateMarkerVisibility);
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       const p = latest.current,
@@ -478,6 +485,7 @@ export default function MapView(props: Props) {
           })
             .setLngLat(selectedCoord)
             .addTo(m);
+          updateMarkerVisibility();
         }
         marker.getElement().lastElementChild!.textContent =
           selected.train_number;
@@ -526,6 +534,7 @@ export default function MapView(props: Props) {
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
+      m.off("zoom", updateMarkerVisibility);
       marker?.remove();
     };
   }, []);
