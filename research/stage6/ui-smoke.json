@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-12",
+  "browser": "Google Chrome extension; tab-only access",
+  "url": "http://127.0.0.1:5178/?fixture=1",
+  "data": "Explicit synthetic 1000-marker dev scene; not production geography or live positions",
+  "passed": [
+    "Scene rendered with test-data label",
+    "Train 6000 detail opens with synthetic-data receipt",
+    "Follow button changes to enabled state",
+    "Manual zoom returns follow button to inactive",
+    "Markers and selected route appear after zoom above threshold",
+    "Light/dark themes retain selected card and route",
+    "Card closes",
+    "390x844 responsive layout and drawer expansion via keyboard"
+  ],
+  "limitations": [
+    "Some pointer CDP interactions timed out; state checked before retry; mobile touch gesture not verified",
+    "Production API lazy paging is covered by unit/ASGI tests, not this dev-fixture scene"
+  ],
+  "viewport_override": "reset"
+}

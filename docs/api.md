@@ -38,6 +38,11 @@
 
 Локальный public API получает список участков из `RAIL_PUBLIC_CONFIG` (по умолчанию `configs/corridors.json`). Список доступен через `/api/v1/public/corridors`; journeys, positions и schedule-observations фильтруются по `corridor_id`. Legacy-позиция не содержит ревизию расписания, поэтому согласованность отдельных journeys/positions им не гарантируется.
 
+Версионный manifest также может задавать список участков; синтетическая геометрия фикстур не выдаётся как OSM.
+Фактические новые endpoints и их поля определяются генерируемым [OpenAPI](../contracts/openapi.json).
+В journeys и search флаг `membership=true` учитывает все подтверждённые направления полного рейса;
+без него сохраняется legacy-отбор по corridor_id. Подробности — [CONTRACTS.md](CONTRACTS.md).
+
 Список и карточка journeys, а также positions исключают рейсы, время последней остановки которых раньше начала текущего дня участка. Ночные рейсы и рейсы без времени последней остановки сохраняются. Для positions с `at` день определяется по этому времени; cursor positions закрепляет `at`, а cursor journeys становится недействительным при смене дня. Станционные observations остаются отдельными строками и этим фильтром не ограничены.
 
 Расширенное представление 1 декабря: `include_corridor_binding=true` в journeys, карточке и positions включает

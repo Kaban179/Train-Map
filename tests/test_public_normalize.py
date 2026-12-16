@@ -6,6 +6,15 @@ import pytest
 from rail_tracker.public_normalize import normalize_thread
 
 
+def test_per_stop_timezones_across_days():
+    raw = {'number': '1', 'transport_type': 'train', 'uid': 'u', 'start_date': '2026-01-01', 'stops': [
+        {'station': {'code': 'a', 'timezone': 'Europe/Moscow'}, 'departure': '2026-01-01T23:00:00'},
+        {'station': {'code': 'b', 'timezone': 'Asia/Yekaterinburg'}, 'arrival': '2026-01-02T03:00:00'}]}
+    journey = normalize_thread(raw, service_date=date(2026, 1, 1), origin_timezone='Europe/Moscow', corridor_id='c').journey
+    assert journey.stops[1].timezone == 'Asia/Yekaterinburg'
+    assert journey.stops[1].arrival_utc.isoformat() == '2026-01-01T22:00:00+00:00'
+
+
 def thread():
     return {'number': '123', 'transport_type': 'suburban', 'uid': 'old', 'start_date': '2026-11-27', 'stops': [
         {'station': {'code': 'a'}, 'arrival': None, 'departure': '2026-11-27 23:50:00'},

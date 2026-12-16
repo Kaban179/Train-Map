@@ -9,6 +9,19 @@ class QuotaError(RuntimeError):
     pass
 
 
+def _reserve_job(db, job, window, at):
+    if job is None:
+        return
+    key, limit = job
+    if not isinstance(key, str) or not key or type(limit) is not int or limit < 0:
+        raise QuotaError('invalid job budget')
+    db.execute('CREATE TABLE IF NOT EXISTS job_attempt (job_key TEXT NOT NULL, window TEXT NOT NULL, at TEXT NOT NULL)')
+    used = db.execute('SELECT count(*) FROM job_attempt WHERE job_key=? AND window=?', (key, window)).fetchone()[0]
+    if used >= limit:
+        raise QuotaError('job budget exhausted')
+    db.execute('INSERT INTO job_attempt VALUES (?, ?, ?)', (key, window, at))
+
+
 class QuotaLedger:
     def __init__(self, path):
         self.path = str(path)
@@ -38,7 +51,7 @@ class QuotaLedger:
                 raise QuotaError("ledger already initialized; reconciliation required")
             db.execute("INSERT INTO quota(id,starts,ends,used) VALUES(1,?,?,?)", (start.isoformat(), end.isoformat(), known_used))
 
-    def reserve(self, now=None, *, max_ceiling=None):
+    def reserve(self, now=None, *, max_ceiling=None, job=None):
         now = _time(now or datetime.now(timezone.utc))
         if max_ceiling is not None and (type(max_ceiling) is not int or not 0 <= max_ceiling <= 500):
             raise QuotaError('invalid ceiling')
@@ -62,6 +75,7 @@ class QuotaLedger:
                 raise QuotaError("provider requested backoff")
             if used >= ceiling or batch >= batch_limit:
                 raise QuotaError("budget or batch exhausted")
+            _reserve_job(db, job, start, now.isoformat())
             db.execute("UPDATE quota SET used=used+1, batch_used=batch_used+1 WHERE id=1")
             return used + 1
 
@@ -200,7 +214,7 @@ class RollingQuotaLedger:
         except (sqlite3.Error, TypeError, OverflowError) as exc:
             raise QuotaError('uninitialized or invalid rolling ledger') from exc
 
-    def reserve(self, now=None, *, max_ceiling=DEFAULT_REQUEST_LIMIT, provider_limits_only=False):
+    def reserve(self, now=None, *, max_ceiling=DEFAULT_REQUEST_LIMIT, provider_limits_only=False, job=None):
         now = _time(now or datetime.now(timezone.utc))
         if type(max_ceiling) is not int or max_ceiling < 0:
             raise QuotaError('invalid ceiling')
@@ -211,6 +225,11 @@ class RollingQuotaLedger:
                 raise QuotaError('provider requested backoff')
             if not provider_limits_only and len(times) >= max_ceiling:
                 raise QuotaError('budget exhausted')
+            if job is not None:
+                from datetime import timedelta
+                db.execute('CREATE TABLE IF NOT EXISTS job_attempt (job_key TEXT NOT NULL, window TEXT NOT NULL, at TEXT NOT NULL)')
+                db.execute('DELETE FROM job_attempt WHERE window=? AND at<=?', ('rolling', (logical - timedelta(hours=24)).isoformat()))
+                _reserve_job(db, job, 'rolling', logical.isoformat())
             db.execute('INSERT INTO rolling_attempt VALUES (?)', (logical.isoformat(),))
             return len(times) + 1
 

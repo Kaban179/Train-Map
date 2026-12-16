@@ -1,4 +1,5 @@
 // Generated from openapi.json; do not edit.
+export type ActiveDetail = { "journey": Journey; "position": PublicPositionSnapshot; };
 export type Corridor = { "id": string; "name": string; "station_ids": Array<string>; "coverage_version": string; };
 export type CorridorBinding = { "geometry_id": string; "geometry_version": string; "start_sequence": number; "end_sequence": number; "chainages_m": Array<number>; };
 export type CorridorsResponse = { "corridors": Array<Corridor>; "next_cursor": string | null; };
@@ -18,8 +19,13 @@ export type ScheduleObservationsResponse = { "observations": Array<ScheduleObser
 export type Selection = { "journey_ids": Array<string>; "polling_interval_seconds"?: 300; };
 export type SessionCredentials = { "password": string; };
 export type SourceStatus = { "source": "yandex"; "state": "ok" | "stale" | "unavailable" | "unknown" | "policy_blocked"; "last_success_at": string | null; "last_event_at": string | null; "failure_reason": string | null; };
+export type StationMetadata = { "id": string; "name"?: string | null; "codes": Array<string>; "provenance": string; };
+export type StationsMetadataResponse = { "stations": Array<StationMetadata>; "next_cursor": string | null; };
 export type StatusResponse = { "sources": Array<SourceStatus>; "coverage": Array<CoverageStatus>; };
 export type StopCall = { "station_id": string; "sequence": number; "timezone": string; "kind": "stop" | "pass"; "chainage_m": number | null; "arrival_utc": string | null; "departure_utc": string | null; };
+export type ViewportAggregate = { "coordinates": [number, number]; "count": number; };
+export type ViewportMarker = { "journey_id": string; "train_number": string; "category": string; "coordinates": [number, number]; "calculated_at": string; "schedule_revision": string; };
+export type ViewportResponse = { "revision": string; "generated_at": string; "coverage": "partial" | "unknown"; "explanation": string; "markers": Array<ViewportMarker>; "aggregates": Array<ViewportAggregate>; "localized_count": number; "next_cursor": string | null; };
 
 export interface Paths {
   "/api/v1/owner/geometries/{geometry_id}": {
@@ -38,6 +44,9 @@ export interface Paths {
   "/api/v1/owner/status": {
     get: { parameters: {  }; body: never; responses: { "200": OwnerStatusResponse; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };
   };
+  "/api/v1/public/active-detail/{journey_id}": {
+    get: { parameters: { "journey_id": string; }; body: never; responses: { "200": ActiveDetail; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };
+  };
   "/api/v1/public/corridors": {
     get: { parameters: { "limit"?: number; "cursor"?: string | null; }; body: never; responses: { "200": CorridorsResponse; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };
   };
@@ -45,10 +54,13 @@ export interface Paths {
     get: { parameters: { "geometry_id": string; "version": string; }; body: never; responses: { "200": RouteGeometry; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };
   };
   "/api/v1/public/journeys": {
-    get: { parameters: { "corridor_id": string; "include_corridor_binding"?: boolean; "limit"?: number; "cursor"?: string | null; }; body: never; responses: { "200": JourneysResponse; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };
+    get: { parameters: { "corridor_id": string; "include_corridor_binding"?: boolean; "membership"?: boolean; "limit"?: number; "cursor"?: string | null; }; body: never; responses: { "200": JourneysResponse; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };
   };
   "/api/v1/public/journeys/{journey_id}": {
     get: { parameters: { "journey_id": string; "include_corridor_binding"?: boolean; }; body: never; responses: { "200": Journey; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };
+  };
+  "/api/v1/public/position/{journey_id}": {
+    get: { parameters: { "journey_id": string; }; body: never; responses: { "200": PublicPositionSnapshot; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };
   };
   "/api/v1/public/positions": {
     get: { parameters: { "corridor_id": string; "include_corridor_binding"?: boolean; "at"?: string | null; "limit"?: number; "cursor"?: string | null; }; body: never; responses: { "200": PublicPositionsResponse; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };
@@ -56,7 +68,16 @@ export interface Paths {
   "/api/v1/public/schedule-observations": {
     get: { parameters: { "corridor_id": string; "limit"?: number; "cursor"?: string | null; }; body: never; responses: { "200": ScheduleObservationsResponse; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };
   };
+  "/api/v1/public/search": {
+    get: { parameters: { "q"?: string; "corridor_id"?: string | null; "stations"?: string; "membership"?: boolean; "limit"?: number; "cursor"?: string | null; }; body: never; responses: { "200": JourneysResponse; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };
+  };
+  "/api/v1/public/stations": {
+    get: { parameters: { "limit"?: number; "cursor"?: string | null; }; body: never; responses: { "200": StationsMetadataResponse; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };
+  };
   "/api/v1/public/status": {
     get: { parameters: {  }; body: never; responses: { "200": StatusResponse; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };
+  };
+  "/api/v1/public/viewport": {
+    get: { parameters: { "west": number; "south": number; "east": number; "north": number; "aggregate"?: boolean; "at"?: string | null; "limit"?: number; "cursor"?: string | null; }; body: never; responses: { "200": ViewportResponse; "400": ErrorResponse; "401": ErrorResponse; "403": ErrorResponse; "404": ErrorResponse; "409": ErrorResponse; "422": ErrorResponse; "429": ErrorResponse; "500": ErrorResponse; "503": ErrorResponse; } };
   };
 }

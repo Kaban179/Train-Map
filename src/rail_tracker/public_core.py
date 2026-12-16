@@ -34,35 +34,22 @@ def estimate_schedule(journey: Journey, geometry: RouteGeometry | None, at: date
         stops = [stop.model_copy(update={'chainage_m': measure}) for stop, measure in zip((s for s in stops if binding.start_sequence <= s.sequence <= binding.end_sequence), binding.chainages_m)]
     if len(stops) < 2 or any(s.chainage_m is None or s.chainage_m > geometry.length_m for s in stops):
         return missing('no_schedule')
-    chainage = None
-    for stop in stops:
-        if at == stop.arrival_utc or at == stop.departure_utc:
-            chainage = stop.chainage_m
-            break
-        if stop.arrival_utc is not None and stop.departure_utc is not None and stop.arrival_utc <= at <= stop.departure_utc:
-            chainage = stop.chainage_m
-            break
-    if chainage is None:
-        for a, b in zip(stops, stops[1:]):
-            if a.departure_utc is not None and b.arrival_utc is not None and a.departure_utc <= at <= b.arrival_utc:
-                seconds = (b.arrival_utc - a.departure_utc).total_seconds()
-                if seconds <= 0:
-                    return missing('no_schedule')
-                chainage = a.chainage_m + (b.chainage_m - a.chainage_m) * (at - a.departure_utc).total_seconds() / seconds
-                break
-    if chainage is None:
-        return missing('outside_coverage')
-    coords = geometry.coordinates
-    lengths = [distance(a, b) for a, b in zip(coords, coords[1:])]
-    total = sum(lengths)
-    if total <= 0:
+    from .public_segments import compose, bind_stops, estimate_composite
+    coords = [list(c) for c in geometry.coordinates]
+    total = sum(distance(a, b) for a, b in zip(coords, coords[1:]))
+    if total <= 0 or geometry.length_m <= 0:
         return missing('insufficient_geometry')
-    remaining = chainage / geometry.length_m * total
-    result = coords[-1]
-    for a, b, length in zip(coords, coords[1:], lengths):
-        if remaining <= length and length > 0:
-            fraction = remaining / length
-            result = (a[0] + (b[0] - a[0]) * fraction, a[1] + (b[1] - a[1]) * fraction)
-            break
-        remaining -= length
-    return PublicPositionSnapshot(**common, coordinates=result, missing_reason=None, method='schedule_estimate')
+    key = (geometry.id, geometry.version)
+    segment = {'nodes': [str(i) for i in range(len(coords))], 'coordinates': coords}
+    path = compose({key: segment}, [{'id': key[0], 'version': key[1]}])
+    calls = [{'sequence': i, 'station_id': stop.station_id, 'occurrence': 0,
+              'offset_m': stop.chainage_m / geometry.length_m * total,
+              'arrival_utc': stop.arrival_utc, 'departure_utc': stop.departure_utc}
+             for i, stop in enumerate(stops)]
+    try:
+        position = estimate_composite(path, bind_stops(path, calls), at)
+    except ValueError:
+        return missing('insufficient_geometry')
+    if position['coordinates'] is None:
+        return missing(position['reason'])
+    return PublicPositionSnapshot(**common, coordinates=position['coordinates'], missing_reason=None, method='schedule_estimate')

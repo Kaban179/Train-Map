@@ -53,6 +53,7 @@ def test_two_corridors_share_cache_without_erasing_scopes(tmp_path):
 
 def test_failed_request_restart_reuses_successful_pages(tmp_path):
     now, ledger, store, client, corridor, calls = setup(tmp_path)
+    now = now.replace(hour=12, minute=0, second=0, microsecond=0)
     original = client.transport
     def fail_second(request):
         if len(calls) == 1:

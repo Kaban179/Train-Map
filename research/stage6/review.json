@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-16",
+  "status": "PASS",
+  "reviewer": "stage6_final_review",
+  "model": "gpt-6.1-terra",
+  "reasoning": "medium",
+  "manifest_sha256": "734e14cca13273f27e9fc363119122b97796ba7aae94fa9eeaba8274f87a9d1e",
+  "source_files": 44,
+  "independent_targeted_tests": 44,
+  "full_tests_passed": 261,
+  "windows_skipped": 2,
+  "frontend_tests": 15,
+  "frontend_build_exit_code": 0,
+  "load": "load-viewport.json:901.122s,100clients,p95request57.895ms,0errors,0upstream,unchanged dependencies",
+  "audit": "audit-resume.json latest Astra high PASS;4file SHA unchanged",
+  "scenarios": [
+    "data-only directions via load_corridors/run_once/collect/store",
+    "rolling local date/preload/midnight/restart/cache/quota;fixed-date compatibility",
+    "membership search, number/station, one ID, both publication orders, paging/card;legacy defaults preserved",
+    "shared fragments,gaps,identity,migration,viewport,schemas/v1"
+  ],
+  "limitations": [
+    "Two-direction production-path HTTP mock uses empty schedules; nonempty identity/geometry/membership verified separately; composite evidence,not live E2E",
+    "Local synthetic ASGI load does not prove VPS; cold first request p95 833.76ms reported separately",
+    "Chrome tab UI synthetic desktop/mobile dimensions;not real touch or new geographic coverage"
+  ],
+  "journal_sha256": "3615b35dc7a911a2fe56ed9a99758a506855fc20e5152aa06e7b2e0f6227c5fd",
+  "journal_lines": 199
+}

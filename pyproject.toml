@@ -7,7 +7,7 @@ version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = ["fastapi>=0.110", "uvicorn>=0.27", "httpx>=0.27"]
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "psutil>=5"]
 [project.scripts]
 rail-collector = "rail_tracker.collector:main"
 [tool.setuptools.package-data]

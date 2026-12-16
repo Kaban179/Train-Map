@@ -75,6 +75,8 @@ function stationLayers(stations: Stations) {
   return { old: { type: "FeatureCollection" as const, features }, extra: { type: "FeatureCollection" as const, features: cartographicData.features.filter((_, i) => !used.has(i)) } };
 }
 export default function MapView(props: Props) {
+  const viewportMarkers = useRef<Array<{journey_id: string; coordinates: [number, number]}>>([]);
+  const viewportAggregates = useRef<Array<{coordinates: [number, number]; count: number}>>([]);
   const container = useRef<HTMLDivElement>(null),
     map = useRef<maplibregl.Map | null>(null),
     latest = useRef(props),
@@ -288,6 +290,11 @@ export default function MapView(props: Props) {
           },
         });
       }
+      if (!m.getSource("train-aggregates")) {
+        m.addSource("train-aggregates", { type: "geojson", data: {type: "FeatureCollection", features: []} });
+        m.addLayer({ id: "train-aggregate-circles", type: "circle", source: "train-aggregates", maxzoom: 9, paint: {"circle-radius": 15, "circle-color": "#2474e8", "circle-stroke-width": 2, "circle-stroke-color": "white"} });
+        m.addLayer({ id: "train-aggregate-counts", type: "symbol", source: "train-aggregates", maxzoom: 9, layout: {"text-field": ["to-string", ["get", "count"]], "text-size": 12}, paint: {"text-color": "white"} });
+      }
       if (!m.getSource("trains")) {
         m.addSource("trains", {
           type: "geojson",
@@ -380,6 +387,53 @@ export default function MapView(props: Props) {
       if (marker) marker.getElement().style.display = m.getZoom() < RAIL_MIN_ZOOM ? "none" : "";
     };
     m.on("zoom", updateMarkerVisibility);
+    let controller: AbortController | null = null;
+    let generation = 0;
+    const cache = new Map<string, Array<{journey_id: string; coordinates: [number, number]}>>();
+    const refreshViewport = async () => {
+      if (import.meta.env.DEV && new URLSearchParams(location.search).get("fixture") === "1") return;
+      const bounds = m.getBounds();
+      const west = Math.max(-180, bounds.getWest()), east = Math.min(180, bounds.getEast());
+      const south = Math.max(-90, bounds.getSouth()), north = Math.min(90, bounds.getNorth());
+      if (west > east || south > north) return;
+      const aggregate = m.getZoom() < RAIL_MIN_ZOOM;
+      const key = [west, south, east, north].map(x => x.toFixed(3)).join(",") + aggregate;
+      const id = ++generation;
+      controller?.abort();
+      controller = new AbortController();
+      const signal = controller.signal;
+      const markers: Array<{journey_id: string; coordinates: [number, number]}> = [];
+      let cursor: string | null = null;
+      let aggregates: Array<{coordinates: [number, number]; count: number}> = [];
+      try {
+        do {
+          const q = new URLSearchParams({ west: String(west), south: String(south), east: String(east), north: String(north), limit: "100" });
+          if (aggregate) q.set("aggregate", "true");
+          if (cursor) q.set("cursor", cursor);
+          const response = await fetch(`/api/v1/public/viewport?${q}`, {signal, cache: "no-store"});
+          if (!response.ok) throw new Error("viewport unavailable");
+          const data = await response.json();
+          markers.push(...data.markers);
+          aggregates = data.aggregates;
+          cursor = data.next_cursor;
+        } while (cursor);
+        if (id !== generation) return;
+        viewportMarkers.current = markers;
+        viewportAggregates.current = aggregates;
+        cache.delete(key); cache.set(key, markers);
+        while (cache.size > 16) cache.delete(cache.keys().next().value!);
+        lastBulk = 0;
+      } catch (e) {
+        if (signal.aborted || id !== generation) return;
+        viewportMarkers.current = [];
+        viewportAggregates.current = [];
+        lastBulk = 0;
+      }
+    };
+    m.on("moveend", refreshViewport);
+    const viewportTimer = window.setInterval(refreshViewport, 10000);
+    refreshViewport();
+
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       const p = latest.current,
@@ -516,18 +570,19 @@ export default function MapView(props: Props) {
       ) {
         lastBulk = now;
         const features: GeoJSON.Feature<GeoJSON.Point>[] = [];
-        for (const j of p.journeys) {
-          if (j.id === p.selected) continue;
-          const snapshot = byId.get(j.id);
-          if (!snapshot) continue;
-          const coord = coordinate(j, snapshot);
-          if (!coord) continue;
-          features.push({
-            type: "Feature",
-            properties: { id: j.id, selected: false },
-            geometry: { type: "Point", coordinates: coord },
-          });
+        if (import.meta.env.DEV && new URLSearchParams(location.search).get("fixture") === "1") {
+          for (const j of p.journeys) {
+            if (j.id === p.selected) continue;
+            const snap = byId.get(j.id), coord = snap && coordinate(j, snap);
+            if (coord) features.push({type: "Feature", properties: {id: j.id, selected: false}, geometry: {type: "Point", coordinates: coord}});
+          }
         }
+        for (const marker of viewportMarkers.current) {
+          if (marker.journey_id === p.selected) continue;
+          features.push({ type: "Feature", properties: { id: marker.journey_id, selected: false }, geometry: { type: "Point", coordinates: marker.coordinates } });
+        }
+        const aggregateSource = m.getSource("train-aggregates") as GeoJSONSource | undefined;
+        aggregateSource?.setData({type: "FeatureCollection", features: viewportAggregates.current.map(item => ({type: "Feature", properties: {count: item.count}, geometry: {type: "Point", coordinates: item.coordinates}}))});
         const source = m.getSource("trains") as GeoJSONSource | undefined;
         if (source) {
           markerCount.current = features.length + (selectedCoord ? 1 : 0);
@@ -539,6 +594,9 @@ export default function MapView(props: Props) {
     return () => {
       cancelAnimationFrame(frame);
       m.off("zoom", updateMarkerVisibility);
+      m.off("moveend", refreshViewport);
+      clearInterval(viewportTimer);
+      controller?.abort();
       marker?.remove();
     };
   }, []);

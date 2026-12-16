@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-16",
+  "candidate_manifest_sha256": "734e14cca13273f27e9fc363119122b97796ba7aae94fa9eeaba8274f87a9d1e",
+  "frontend": {
+    "command": "pnpm.cmd test; pnpm.cmd build",
+    "tests_passed": 15,
+    "exit_code": 0,
+    "build_warning": "JS chunk 2023.67 kB minified; 475.94 kB gzip"
+  },
+  "contracts_check_exit_code": 0,
+  "diff_check_exit_code": 0,
+  "docs": "All 9 changed/new Markdown documents <=200 physical lines; relative links resolved",
+  "prior_audit_files_unchanged": true,
+  "prior_ui": "ui-smoke.json, Chrome tabs only; synthetic scenes, not real touch or production geography",
+  "source_calls": "Only MockTransport, synthetic ASGI load denies socket.connect; no live source or live runtime changes",
+  "diff_check": "git -c core.whitespace=cr-at-eol diff HEAD --check: exit0; CRLF accepted on Windows; ordinary trailing whitespace remains checked",
+  "post_test_whitespace_delta": "Removed one final blank line in tests/test_stage6_queue.py; independent reviewer compared previous index bytes and current bytes; no functional code changes.",
+  "load_summary": {
+    "duration_seconds": 901.122,
+    "clients": 100,
+    "journeys": 1000,
+    "requests": 87441,
+    "request_p95_ms": 57.8951,
+    "cold_first_request_p95_ms": 833.7598,
+    "errors": 0,
+    "upstream_attempts": 0,
+    "peak_rss_bytes": 142094336
+  }
+}

@@ -1,6 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadObservations } from "../src/api.ts";
+import { loadObservations, loadObservationPage } from "../src/api.ts";
+test("observation pages are fetched only on demand", async () => {
+  const original = globalThis.fetch;
+  const urls = [];
+  try {
+    globalThis.fetch = async url => { urls.push(String(url)); return {ok: true, json: async () => ({observations: [], next_cursor: "next"})}; };
+    await loadObservationPage("c");
+    assert.equal(urls.length, 1);
+    await loadObservationPage("c", "next");
+    assert.equal(urls.length, 2);
+    assert.match(urls[1], /cursor=next/);
+  } finally { globalThis.fetch = original; }
+});
 test("observations paginate and only an absent endpoint is optional", async () => {
   const original = globalThis.fetch;
   try {
@@ -84,5 +96,22 @@ test("cursor conflict restarts from the new revision without mixing pages", asyn
     const rows = await loadObservations("?corridor_id=x", (items) => progress.push(items.map((x) => x.id)));
     assert.deepEqual(rows.map((x) => x.id), ["new-2026-11-30", "new-second"]);
     assert.deepEqual(progress[1], []);
+  } finally { globalThis.fetch = original; }
+});
+
+test("search requests confirmed corridor membership and preserves paging", async () => {
+  const original = globalThis.fetch;
+  let requested;
+  try {
+    globalThis.fetch = async (url) => {
+      requested = new URL(url, "http://test");
+      return {ok: true, json: async () => ({journeys: [], next_cursor: null})};
+    };
+    const {searchJourneys} = await import("../src/api.ts");
+    await searchJourneys("a", "123", "next", "far");
+    assert.equal(requested.searchParams.get("membership"), "true");
+    assert.equal(requested.searchParams.get("corridor_id"), "a");
+    assert.equal(requested.searchParams.get("cursor"), "next");
+    assert.equal(requested.searchParams.get("stations"), "far");
   } finally { globalThis.fetch = original; }
 });

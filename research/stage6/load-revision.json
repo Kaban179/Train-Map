@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-16",
+  "status": "completed exit0; all pinned dependencies unchanged",
+  "files": [
+    {
+      "path": "src/rail_tracker/public_api.py",
+      "sha256": "ff584f260953ebf82909dcb8ab0496f561d174adb26c98237944f2d0569669e8"
+    },
+    {
+      "path": "src/rail_tracker/public_query.py",
+      "sha256": "c733209c16ebdf54406b7e049ffb359ba9aef9d66a459d592134c38d0ea5f222"
+    },
+    {
+      "path": "src/rail_tracker/public_core.py",
+      "sha256": "ebc4e05b74693b1a6e36f81f1a84de986ac3487b2e7d706ba746727ca441bc40"
+    },
+    {
+      "path": "src/rail_tracker/public_store.py",
+      "sha256": "189a0f770c28faea783b596febc00aa4f0c471b801cf54d42d11eb274901fb4f"
+    },
+    {
+      "path": "src/rail_tracker/public_identity.py",
+      "sha256": "b58374841ae1b4f50ab0fbf7b664012620596b58b86b1ce64462adc822a6f6f6"
+    },
+    {
+      "path": "src/rail_tracker/public_segments.py",
+      "sha256": "4995784735ea1cff78f49ee36e6662bc48de4979e403cbfc09ac68f89c6085ce"
+    },
+    {
+      "path": "src/rail_tracker/public_config.py",
+      "sha256": "3f9d3cd17599f6ebacc03e39f46855a3784b4ad18b5953874fd5cbaee421a70f"
+    },
+    {
+      "path": "src/rail_tracker/public_catalog.py",
+      "sha256": "8f342f593788369337ebbb0149a954375a8affe714dad39ea34bc43f95bcd6ce"
+    },
+    {
+      "path": "src/rail_tracker/public_geometry.py",
+      "sha256": "a159d29aac04bd0023ef672a395628f9efc79a07f8e34238127db6fe978f0d09"
+    },
+    {
+      "path": "src/rail_tracker/public_bindings.py",
+      "sha256": "95e4247f9d26b56f6bbbc23518eab91f6a2129b9098e3645ef9157a351ea97b3"
+    },
+    {
+      "path": "src/rail_tracker/public_web.py",
+      "sha256": "ec10fee6bb0d167c937f2f74f26d0370237cde185b7dc2b08161dd537167e013"
+    },
+    {
+      "path": "src/rail_tracker/contracts.py",
+      "sha256": "eaa88b58fa9fcd2f46ee2ae9ba60aa8623b7191edb8127779aa1d8fdedcf80d8"
+    },
+    {
+      "path": "src/rail_tracker/positioning.py",
+      "sha256": "c525b4e57349bfdcff4c2d9c241455030fe3ecb87647eabbc223e20480725564"
+    },
+    {
+      "path": "tools/stage6_load.py",
+      "sha256": "5f13487db6f709a4198803ff266caa1f052631eac7d4faf0292db391a00ec3e4"
+    }
+  ]
+}

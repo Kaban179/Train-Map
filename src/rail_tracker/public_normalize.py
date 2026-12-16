@@ -40,14 +40,14 @@ def normalize_thread(data: dict, *, service_date: date, origin_timezone: str,
     if not isinstance(rows, list) or len(rows) < 2:
         raise ValueError('thread needs at least two stops')
 
-    def timestamp(value):
+    def timestamp(value, stop_zone):
         if value is None:
             return None
         if not isinstance(value, str):
             raise ValueError('invalid stop time')
         parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
         if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=zone)
+            parsed = parsed.replace(tzinfo=stop_zone)
         return parsed.astimezone(timezone.utc)
 
     stops = []
@@ -57,10 +57,14 @@ def normalize_thread(data: dict, *, service_date: date, origin_timezone: str,
         code = row['station'].get('code')
         if not isinstance(code, str) or not code:
             raise ValueError('missing station code')
-        arrival, departure = timestamp(row.get('arrival')), timestamp(row.get('departure'))
+        stop_timezone = row.get('timezone') or row['station'].get('timezone') or origin_timezone
+        if not isinstance(stop_timezone, str):
+            raise ValueError('invalid stop timezone')
+        stop_zone = ZoneInfo(stop_timezone)
+        arrival, departure = timestamp(row.get('arrival'), stop_zone), timestamp(row.get('departure'), stop_zone)
         if arrival is None and departure is None:
             raise ValueError('stop has no dated time')
-        stops.append({'station_id': code, 'sequence': i, 'timezone': origin_timezone,
+        stops.append({'station_id': code, 'sequence': i, 'timezone': stop_timezone,
                       'kind': 'stop', 'chainage_m': None, 'arrival_utc': arrival,
                       'departure_utc': departure})
     pattern = [s['station_id'] for s in stops]

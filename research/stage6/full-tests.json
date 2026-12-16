@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-16",
+  "exit_code": 0,
+  "seconds": 62.4,
+  "stdout": "........................................................................ [ 27%]\n....................................................................ss.. [ 54%]\n........................................................................ [ 82%]\n...............................................                          [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\..\\miniconda3\\Lib\\site-packages\\fastapi\\testclient.py:1\n  C:\\Users\\akurb\\miniconda3\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n261 passed, 2 skipped, 1 warning in 59.56s\n",
+  "stderr": "",
+  "changed_dependencies": []
+}

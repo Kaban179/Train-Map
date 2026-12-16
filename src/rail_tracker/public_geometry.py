@@ -60,8 +60,9 @@ class GeometryCatalog:
 
     def bind_journey(self, journey):
         """Bind only an explicitly reviewed sequence of station chainages."""
-        key = self.bindings.get(journey.id)
-        proof = self.stop_bindings.get(journey.id)
+        binding_id = self._binding_id(journey)
+        key = self.bindings.get(binding_id)
+        proof = self.stop_bindings.get(binding_id)
         if key is None or proof is None:
             return journey
         if not isinstance(proof, dict) or not isinstance(proof.get('evidence'), str) or not proof['evidence'].strip():
@@ -83,12 +84,24 @@ class GeometryCatalog:
     def get(self, geometry_id, version):
         return self.geometries.get((geometry_id, version))
 
+    def _binding_id(self, journey):
+        if journey.id in self.bindings:
+            return journey.id
+        # Reconstruct only the historic lookup key, never the durable identity.
+        # The existing stop proof is still checked in full before binding.
+        from .public_normalize import _hash
+        legacy = _hash([journey.corridor_id, journey.service_date.isoformat(),
+                        journey.origin_timezone, journey.train_number, journey.category,
+                        [s.station_id for s in journey.stops]])
+        return legacy if legacy in self.bindings else journey.id
+
     def for_journey(self, journey):
         key = (journey.geometry_id, journey.geometry_version)
-        if tuple(self.bindings.get(journey.id, ())) != key:
+        binding_id = self._binding_id(journey)
+        if tuple(self.bindings.get(binding_id, ())) != key:
             return None
         geometry = self.geometries.get(key)
-        proof = self.stop_bindings.get(journey.id)
+        proof = self.stop_bindings.get(binding_id)
         if not isinstance(proof, dict) or not isinstance(proof.get('evidence'), str) or not proof['evidence'].strip():
             return None
         bound_stops = proof.get('stops')

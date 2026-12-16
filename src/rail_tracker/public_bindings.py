@@ -160,6 +160,15 @@ def load_axis_catalog(path, root=ROOT):
     feature, evidence = sources['geometry_file'], sources['evidence_file']
     coords = feature['geometry']['coordinates']
     ids = list(map(str, feature['properties']['osm_node_ids']))
+    # Compose the validated axis through the shared segment mechanism.
+    from .public_segments import compose
+    key = ('reviewed-axis', policy['version'])
+    composed = compose({key: {'nodes': ids, 'coordinates': coords}},
+                       [{'id': key[0], 'version': key[1]}])
+    if not composed['complete']:
+        raise ValueError('incomplete reviewed axis')
+    ids = composed['fragments'][0]['nodes']
+    coords = composed['fragments'][0]['coordinates']
     nodes = dict(zip(ids, coords))
     length = sum(distance(a, b) for a, b in zip(coords, coords[1:]))
     if measures[0] < 0 or measures[-1] > length or len(ids) != len(nodes):

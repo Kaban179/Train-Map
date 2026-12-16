@@ -9,7 +9,7 @@ from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 from uuid import uuid4
 from collections import OrderedDict
-from threading import Lock
+from threading import RLock
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.exceptions import RequestValidationError
@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse
 from pydantic import AwareDatetime
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .contracts import Corridor, CorridorsResponse, JourneysResponse, Journey, PublicPositionsResponse, RouteGeometry, StatusResponse, ScheduleObservationsResponse
+from .contracts import Corridor, CorridorsResponse, JourneysResponse, Journey, PublicPositionsResponse, RouteGeometry, StatusResponse, ScheduleObservationsResponse, ViewportResponse, PublicPositionSnapshot, ActiveDetail, StationsMetadataResponse
 from .public_core import estimate_schedule
 from .public_geometry import load_catalog
 from .public_bindings import load_reference_catalog
@@ -65,8 +65,12 @@ def create_app(store=None, geometry_catalog=None, corridors=None, corridor_zones
             public_store = PublicStore(os.environ.get('RAIL_PUBLIC_DB', 'public.sqlite3'))
         return public_store
 
+    from .public_query import ViewportIndex, estimate_journey, journey_corridors, journey_in_corridor
+    viewport_indexes = OrderedDict()
+    app.state.viewport_indexes = viewport_indexes
     snapshots = OrderedDict()
-    cache_lock = Lock()
+    cache_lock = RLock()
+    metadata_lock = RLock()
 
     @app.middleware('http')
     async def no_cache(request, call_next):
@@ -76,7 +80,8 @@ def create_app(store=None, geometry_catalog=None, corridors=None, corridor_zones
 
     def metadata():
         try:
-            signature = get_store().signature()
+            with metadata_lock:
+                signature = get_store().signature()
         except Exception:
             raise HTTPException(503) from None
         if not signature[0] and not signature[1] and not signature[3]:
@@ -118,7 +123,9 @@ def create_app(store=None, geometry_catalog=None, corridors=None, corridor_zones
             raise HTTPException(503)
         data = dict(data)
         if active_ids is not None:
-            data['journeys'] = [j for j in data['journeys'] if j.corridor_id in active_ids]
+            data['journeys'] = [j for j in data['journeys'] if any(journey_in_corridor(data, j, corridor) for corridor in active_ids)]
+            if 'journey_scopes' in data:
+                data['journey_scopes'] = {key: [scope for scope in scopes if scope[0] in active_ids] for key, scopes in data['journey_scopes'].items()}
             data['observations'] = [o for o in data['observations'] if o.corridor_id in active_ids]
             if 'scopes' in data:
                 data['scopes'] = [x for x in data['scopes'] if x['corridor_id'] in active_ids]
@@ -187,12 +194,29 @@ def create_app(store=None, geometry_catalog=None, corridors=None, corridor_zones
         items, cursor = page(items, s, 'corridors', None, limit, cursor)
         return dict(corridors=items, next_cursor=cursor)
 
+    @app.get('/api/v1/public/stations', response_model=StationsMetadataResponse)
+    def station_metadata(limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
+        from .public_config import DEFAULT_CONFIG
+        path = Path(os.environ.get('RAIL_PUBLIC_CONFIG', DEFAULT_CONFIG))
+        raw = json.loads(path.read_text(encoding='utf-8-sig'))
+        if raw.get('schema_version') == 1:
+            from .public_catalog import load_catalog as load_station_catalog
+            manifest = load_station_catalog(path)
+            items = [dict(id=x['id'], name=x.get('name'), codes=[c['code'] for c in x['codes'] if c['namespace'] == 'yandex'], provenance='manifest:' + manifest['revision']) for x in manifest['stations']]
+        else:
+            items = []
+        items.sort(key=lambda x: x['id'])
+        s = light()
+        items, token = page(items, s, 'station_metadata', raw.get('checksum'), limit, cursor)
+        return dict(stations=items, next_cursor=token)
+
     @app.get('/api/v1/public/journeys', response_model=JourneysResponse)
-    def journeys(corridor_id: str = Query(..., min_length=1, max_length=256), include_corridor_binding: bool = False, limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
-        s = read(corridor_id)
+    def journeys(corridor_id: str = Query(..., min_length=1, max_length=256), include_corridor_binding: bool = False, membership: bool = False, limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
+        s = read() if membership else read(corridor_id)
         now = datetime.now(timezone.utc)
-        items = sorted((j for j in s['journeys'] if j.corridor_id == corridor_id and visible(j, now)), key=lambda j: j.id)
-        items, cursor = page(items, s, 'journeys', [corridor_id, include_corridor_binding, day_key(corridor_id, now, s['journeys'])], limit, cursor)
+        items = sorted((j for j in s['journeys'] if (journey_in_corridor(s, j, corridor_id) if membership else j.corridor_id == corridor_id) and visible(j, now)), key=lambda j: j.id)
+        days = sorted({(corridor_zones.get(corridor_id, j.origin_timezone), now.astimezone(ZoneInfo(corridor_zones.get(corridor_id, j.origin_timezone))).date().isoformat()) for j in items}) if membership else day_key(corridor_id, now, s['journeys'])
+        items, cursor = page(items, s, 'journeys', [corridor_id, include_corridor_binding, days, membership], limit, cursor)
         return dict(journeys=[j if include_corridor_binding else j.model_copy(update={'corridor_binding': None}) for j in items], next_cursor=cursor)
 
     @app.get('/api/v1/public/schedule-observations', response_model=ScheduleObservationsResponse)
@@ -222,6 +246,76 @@ def create_app(store=None, geometry_catalog=None, corridors=None, corridor_zones
         items = sorted((j for j in s['journeys'] if j.corridor_id == corridor_id and visible(j, at)), key=lambda j: j.id)
         items, cursor = page(items, s, 'positions', [corridor_id, include_corridor_binding], limit, cursor, at.isoformat())
         return dict(generated_at=at, positions=[estimate_schedule(j, catalog.for_journey(j), at, s.get('journey_received_at', {}).get(j.id, s['received_at']), cancelled=j.id in s.get('cancelled', []), stale=receipt_stale(s.get('journey_received_at', {}).get(j.id, s['received_at'])), include_corridor_binding=include_corridor_binding) for j in items], next_cursor=cursor)
+
+    @app.get('/api/v1/public/search', response_model=JourneysResponse)
+    def search(q: str = Query('', max_length=128), corridor_id: str | None = Query(None, max_length=256), stations: str = Query('', max_length=4096), membership: bool = False, limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
+        s = read()
+        term = q.strip().casefold()
+        station_ids = set(stations.split(',')) if stations else set()
+        items = sorted((j for j in s['journeys'] if (corridor_id is None or (journey_in_corridor(s, j, corridor_id) if membership else j.corridor_id == corridor_id)) and (not term or term in j.train_number.casefold() or any(term in stop.station_id.casefold() or stop.station_id in station_ids for stop in j.stops))), key=lambda j: j.id)
+        items, token = page(items, s, 'search', [term, corridor_id, sorted(station_ids), membership], limit, cursor)
+        return dict(journeys=items, next_cursor=token)
+
+    @app.get('/api/v1/public/position/{journey_id}', response_model=PublicPositionSnapshot)
+    def position_detail(journey_id: str):
+        s = read()
+        item = next((j for j in s['journeys'] if j.id == journey_id), None)
+        if item is None:
+            raise HTTPException(404)
+        received = s.get('journey_received_at', {}).get(item.id, s['received_at'])
+        return estimate_journey(catalog, item, datetime.now(timezone.utc), received, cancelled=item.id in s.get('cancelled', []), stale=receipt_stale(received), corridor_ids=journey_corridors(s, item.id))[1]
+
+    @app.get('/api/v1/public/active-detail/{journey_id}', response_model=ActiveDetail)
+    def active_detail(journey_id: str):
+        s = read()
+        item = next((j for j in s['journeys'] if j.id == journey_id), None)
+        if item is None:
+            raise HTTPException(404)
+        received = s.get('journey_received_at', {}).get(item.id, s['received_at'])
+        journey, position = estimate_journey(catalog, item, datetime.now(timezone.utc), received, cancelled=item.id in s.get('cancelled', []), stale=receipt_stale(received), corridor_ids=journey_corridors(s, item.id))
+        return dict(journey=journey, position=position)
+
+    @app.get('/api/v1/public/viewport', response_model=ViewportResponse)
+    def viewport(west: float = Query(..., ge=-180, le=180), south: float = Query(..., ge=-90, le=90), east: float = Query(..., ge=-180, le=180), north: float = Query(..., ge=-90, le=90), aggregate: bool = False, at: AwareDatetime | None = None, limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=2048)):
+        if west > east or south > north:
+            raise HTTPException(422)
+        s = light()
+        if cursor and at is None:
+            try:
+                at = datetime.fromisoformat(decode(cursor)['at'])
+                if at.tzinfo is None or at.utcoffset() is None: raise ValueError()
+            except (KeyError, ValueError, TypeError):
+                raise HTTPException(409) from None
+        if at is None:
+            now = datetime.now(timezone.utc)
+            at = datetime.fromtimestamp(int(now.timestamp()) // 10 * 10, timezone.utc)
+        at = at.astimezone(timezone.utc)
+        bbox = [west, south, east, north]
+        key = (s['revision'], s.get('failure_reason'))
+        with cache_lock:
+            index = viewport_indexes.get(key)
+            if index is None:
+                s = read()
+                key = (s['revision'], s.get('failure_reason'))
+                index = ViewportIndex(s, catalog)
+                viewport_indexes[key] = index
+                while len(viewport_indexes) > 2:
+                    viewport_indexes.popitem(last=False)
+        matches = index.query(bbox, at)
+        localized_count = len(matches)
+        aggregates = []
+        if aggregate:
+            if cursor:
+                raise HTTPException(409)
+            from collections import Counter
+            from math import floor
+            step = max((east - west) / 30, (north - south) / 20, 0.01)
+            bins = Counter((floor((pos.coordinates[0]-west)/step), floor((pos.coordinates[1]-south)/step)) for _, pos in matches)
+            aggregates = [dict(coordinates=[min(east, west + (x + 0.5)*step), min(north, south + (y + 0.5)*step)], count=count) for (x, y), count in sorted(bins.items())]
+            matches, next_cursor = [], None
+        else:
+            matches, next_cursor = page(matches, s, 'viewport', [*bbox, index.freshness_generation], limit, cursor, at.isoformat())
+        return dict(revision=s['revision'], generated_at=at, coverage='partial', explanation='Only loaded and locatable journeys are shown; unknown positions are excluded', markers=[dict(journey_id=j.id, train_number=j.train_number, category=j.category, coordinates=pos.coordinates, calculated_at=pos.calculated_at, schedule_revision=j.schedule_revision) for j, pos in matches], aggregates=aggregates, localized_count=localized_count, next_cursor=next_cursor)
 
     @app.get('/api/v1/public/geometries/{geometry_id}', response_model=RouteGeometry)
     def geometry(geometry_id: str, version: str = Query(..., min_length=1, max_length=256)):

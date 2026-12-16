@@ -204,8 +204,44 @@ class PublicPositionsResponse(Model):
     positions: list[PublicPositionSnapshot]
     next_cursor: str | None
 
+class ActiveDetail(Model):
+    journey: Journey
+    position: PublicPositionSnapshot
+
+class ViewportMarker(Model):
+    journey_id: str
+    train_number: str
+    category: str
+    coordinates: Coordinate
+    calculated_at: AwareDatetime
+    schedule_revision: str
+
+class ViewportAggregate(Model):
+    coordinates: Coordinate
+    count: int = Field(ge=1)
+
+class ViewportResponse(Model):
+    revision: str
+    generated_at: AwareDatetime
+    coverage: Literal['partial', 'unknown']
+    explanation: str
+    markers: list[ViewportMarker]
+    aggregates: list[ViewportAggregate]
+    localized_count: int = Field(ge=0)
+    next_cursor: str | None
+
 class CorridorsResponse(Model):
     corridors: list[Corridor]
+    next_cursor: str | None
+
+class StationMetadata(Model):
+    id: str
+    name: str | None = None
+    codes: list[str]
+    provenance: str
+
+class StationsMetadataResponse(Model):
+    stations: list[StationMetadata]
     next_cursor: str | None
 
 class ErrorResponse(Model):
@@ -232,14 +268,24 @@ errors = {400: {'model': ErrorResponse}, 409: {'model': ErrorResponse}, 429: {'m
 
 @app.get('/api/v1/public/corridors', response_model=CorridorsResponse, responses=errors)
 def corridors(limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
+@app.get('/api/v1/public/stations', response_model=StationsMetadataResponse, responses=errors)
+def station_metadata(limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
 @app.get('/api/v1/public/journeys', response_model=JourneysResponse, responses=errors)
-def journeys(corridor_id: str, include_corridor_binding: bool = False, limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
+def journeys(corridor_id: str, include_corridor_binding: bool = False, membership: bool = False, limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
 @app.get('/api/v1/public/schedule-observations', response_model=ScheduleObservationsResponse, responses=errors)
 def schedule_observations(corridor_id: str, limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
 @app.get('/api/v1/public/journeys/{journey_id}', response_model=Journey, responses=errors)
 def journey(journey_id: str, include_corridor_binding: bool = False): raise NotImplementedError
 @app.get('/api/v1/public/positions', response_model=PublicPositionsResponse, responses=errors)
 def public_positions(corridor_id: str, include_corridor_binding: bool = False, at: AwareDatetime | None = None, limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
+@app.get('/api/v1/public/search', response_model=JourneysResponse, responses=errors)
+def search(q: str = '', corridor_id: str | None = None, stations: str = '', membership: bool = False, limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
+@app.get('/api/v1/public/position/{journey_id}', response_model=PublicPositionSnapshot, responses=errors)
+def position_detail(journey_id: str): raise NotImplementedError
+@app.get('/api/v1/public/active-detail/{journey_id}', response_model=ActiveDetail, responses=errors)
+def active_detail(journey_id: str): raise NotImplementedError
+@app.get('/api/v1/public/viewport', response_model=ViewportResponse, responses=errors)
+def viewport(west: float, south: float, east: float, north: float, aggregate: bool = False, at: AwareDatetime | None = None, limit: int = Query(100, ge=1, le=100), cursor: str | None = None): raise NotImplementedError
 @app.get('/api/v1/public/geometries/{geometry_id}', response_model=RouteGeometry, responses=errors)
 def geometry(geometry_id: str, version: str): raise NotImplementedError
 @app.get('/api/v1/public/status', response_model=StatusResponse, responses=errors)

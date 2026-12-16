@@ -1,0 +1,320 @@
+{
+  "schema_version": 1,
+  "revision": "fixtures-1",
+  "segments": [
+    {
+      "id": "shared",
+      "version": "1",
+      "source": "fixture",
+      "license": "synthetic",
+      "nodes": [
+        "m",
+        "j"
+      ],
+      "coordinates": [
+        [
+          37.6,
+          55.8
+        ],
+        [
+          37.5,
+          56.0
+        ]
+      ],
+      "checksum": "439e52905fe3e1743811416af0d38b9f330a47d30fc8db388f0f671bf9e2e934"
+    },
+    {
+      "id": "north",
+      "version": "1",
+      "source": "fixture",
+      "license": "synthetic",
+      "nodes": [
+        "j",
+        "p"
+      ],
+      "coordinates": [
+        [
+          37.5,
+          56.0
+        ],
+        [
+          30.3,
+          59.9
+        ]
+      ],
+      "checksum": "3b641128fa3a46f7f8166ab6f6f6ed48bdefd57ce2c880a842c95b994bba2132"
+    },
+    {
+      "id": "south",
+      "version": "1",
+      "source": "fixture",
+      "license": "synthetic",
+      "nodes": [
+        "j",
+        "k"
+      ],
+      "coordinates": [
+        [
+          37.5,
+          56.0
+        ],
+        [
+          36.3,
+          54.5
+        ]
+      ],
+      "checksum": "034a571ef00536e25262055ad5bf27cdd9581877f2346c4f6ac5b83dfecd1afa"
+    }
+  ],
+  "paths": [
+    {
+      "id": "synthetic-spb",
+      "version": "1",
+      "segments": [
+        {
+          "id": "shared",
+          "version": "1"
+        },
+        {
+          "id": "north",
+          "version": "1"
+        }
+      ],
+      "stops": [
+        {
+          "sequence": 0,
+          "station_id": "m",
+          "occurrence": 0,
+          "node_index": 0
+        },
+        {
+          "sequence": 1,
+          "station_id": "j",
+          "occurrence": 0,
+          "node_index": 1
+        },
+        {
+          "sequence": 2,
+          "station_id": "p",
+          "occurrence": 1,
+          "node_index": 1
+        }
+      ]
+    },
+    {
+      "id": "synthetic-kaluga",
+      "version": "1",
+      "segments": [
+        {
+          "id": "shared",
+          "version": "1"
+        },
+        {
+          "id": "south",
+          "version": "1"
+        }
+      ],
+      "stops": [
+        {
+          "sequence": 0,
+          "station_id": "m",
+          "occurrence": 0,
+          "node_index": 0
+        },
+        {
+          "sequence": 1,
+          "station_id": "j",
+          "occurrence": 0,
+          "node_index": 1
+        },
+        {
+          "sequence": 2,
+          "station_id": "k",
+          "occurrence": 1,
+          "node_index": 1
+        }
+      ]
+    },
+    {
+      "id": "synthetic-spb-reverse",
+      "version": "1",
+      "segments": [
+        {
+          "id": "north",
+          "version": "1",
+          "direction": -1
+        },
+        {
+          "id": "shared",
+          "version": "1",
+          "direction": -1
+        }
+      ],
+      "stops": [
+        {
+          "sequence": 0,
+          "station_id": "p",
+          "occurrence": 0,
+          "node_index": 0
+        },
+        {
+          "sequence": 1,
+          "station_id": "j",
+          "occurrence": 0,
+          "node_index": 1
+        },
+        {
+          "sequence": 2,
+          "station_id": "m",
+          "occurrence": 1,
+          "node_index": 1
+        }
+      ]
+    },
+    {
+      "id": "synthetic-kaluga-reverse",
+      "version": "1",
+      "segments": [
+        {
+          "id": "south",
+          "version": "1",
+          "direction": -1
+        },
+        {
+          "id": "shared",
+          "version": "1",
+          "direction": -1
+        }
+      ],
+      "stops": [
+        {
+          "sequence": 0,
+          "station_id": "k",
+          "occurrence": 0,
+          "node_index": 0
+        },
+        {
+          "sequence": 1,
+          "station_id": "j",
+          "occurrence": 0,
+          "node_index": 1
+        },
+        {
+          "sequence": 2,
+          "station_id": "m",
+          "occurrence": 1,
+          "node_index": 1
+        }
+      ]
+    }
+  ],
+  "corridors": [
+    {
+      "id": "synthetic-spb",
+      "paths": [
+        [
+          "synthetic-spb",
+          "1"
+        ],
+        [
+          "synthetic-spb-reverse",
+          "1"
+        ]
+      ]
+    },
+    {
+      "id": "synthetic-kaluga",
+      "paths": [
+        [
+          "synthetic-kaluga",
+          "1"
+        ],
+        [
+          "synthetic-kaluga-reverse",
+          "1"
+        ]
+      ]
+    }
+  ],
+  "stations": [
+    {
+      "id": "m",
+      "codes": [
+        {
+          "namespace": "fixture",
+          "code": "m"
+        }
+      ],
+      "node_id": "m"
+    },
+    {
+      "id": "j",
+      "codes": [
+        {
+          "namespace": "fixture",
+          "code": "j"
+        }
+      ],
+      "node_id": "j"
+    },
+    {
+      "id": "p",
+      "codes": [
+        {
+          "namespace": "fixture",
+          "code": "p"
+        }
+      ],
+      "node_id": "p"
+    },
+    {
+      "id": "k",
+      "codes": [
+        {
+          "namespace": "fixture",
+          "code": "k"
+        }
+      ],
+      "node_id": "k"
+    }
+  ],
+  "jobs": [
+    {
+      "id": "synthetic-spb",
+      "corridor_id": "synthetic-spb",
+      "discovery_nodes": [
+        "m",
+        "j"
+      ],
+      "dates": [
+        "2026-01-01"
+      ],
+      "budget": 0,
+      "source": "fixture",
+      "timezone": "UTC",
+      "received_at": "2026-01-01T09:00:00Z",
+      "payload_files": {
+        "2026-01-01": "stage6-spb-fixture.json"
+      }
+    },
+    {
+      "id": "synthetic-kaluga",
+      "corridor_id": "synthetic-kaluga",
+      "discovery_nodes": [
+        "m",
+        "j"
+      ],
+      "dates": [
+        "2026-01-01"
+      ],
+      "budget": 0,
+      "source": "fixture",
+      "timezone": "UTC",
+      "received_at": "2026-01-01T09:00:00Z",
+      "payload_files": {
+        "2026-01-01": "stage6-kaluga-fixture.json"
+      }
+    }
+  ],
+  "checksum": "a805f8400e99eac65beacd037a36af60ab3378ca404aba875dec718cc1987e3b"
+}

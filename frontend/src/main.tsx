@@ -4,8 +4,9 @@ import { createRoot } from "react-dom/client";
 import MapView from "./MapView";
 import {
   load,
+  loadMetadata, searchJourneys, journeyDetail, activeDetail,
   geometry,
-  loadObservations,
+  loadObservationPage, HttpError,
   type RouteGeometry,
   type Stations,
 } from "./api";
@@ -42,6 +43,7 @@ function App() {
     [scheduleLoading, setScheduleLoading] = useState(false),
     [scheduleError, setScheduleError] = useState(""),
     [observationPage, setObservationPage] = useState(0),
+    [observationCursor, setObservationCursor] = useState<string | null>(null),
     [observationsOpen, setObservationsOpen] = useState(false),
     [lastSuccess, setLastSuccess] = useState(0),
     [clock, setClock] = useState(Date.now()),
@@ -50,6 +52,7 @@ function App() {
     [error, setError] = useState(""),
     [dark, setDark] = useState(false),
     [query, setQuery] = useState(""),
+    [searchCursor, setSearchCursor] = useState<string | null>(null),
     [category, setCategory] = useState("all"),
     [onlyFav, setOnlyFav] = useState(false),
     [selected, setSelected] = useState<string | null>(null),
@@ -92,7 +95,8 @@ function App() {
           const route = await fetch("/geometry/corridor.geojson").then((r) =>
             r.json(),
           );
-          fixtureState.current = fixture(stations, route.geometry.coordinates);
+          const sample = fixture(stations, route.geometry.coordinates);
+          fixtureState.current = {...sample, data: {...sample.data, stationMetadata: []}};
         }
         const { renewFixture } = await import("./fixture");
         const f = fixtureState.current;
@@ -104,10 +108,10 @@ function App() {
         setError("");
         return;
       }
-      const d = await load(corridorId);
+      const d = await loadMetadata(corridorId);
       if (generation !== refreshGeneration.current) return;
       setMapStations(d.stations);
-      setData(d);
+      setData(old => old && old.corridor.id === d.corridor.id ? {...d, journeys: old.journeys, positions: old.positions} : d);
       setLastSuccess(Date.now());
       setError("");
     } catch (e) {
@@ -126,7 +130,7 @@ function App() {
   }, [refresh]);
   useEffect(() => {
     const id = data?.corridor.id;
-    if (!id || id === "test") return;
+    if (!id || id === "test" || !observationsOpen) return;
     let alive = true,
       running = false;
     const run = async () => {
@@ -135,13 +139,8 @@ function App() {
       setScheduleLoading(true);
       setScheduleError("");
       try {
-        const rows = await loadObservations(
-          "?corridor_id=" + encodeURIComponent(id),
-          (partial) => {
-            if (alive) setScheduleRows(partial);
-          },
-        );
-        if (alive) setScheduleRows(rows);
+        const page = await loadObservationPage(id);
+        if (alive) { setScheduleRows(page.observations); setObservationCursor(page.next_cursor); setObservationPage(0); }
       } catch (e) {
         if (alive)
           setScheduleError(e instanceof Error ? e.message : "Ошибка загрузки");
@@ -152,12 +151,29 @@ function App() {
     };
     setScheduleRows([]);
     run();
-    const timer = setInterval(run, 300000);
     return () => {
       alive = false;
-      clearInterval(timer);
     };
-  }, [data?.corridor.id]);
+  }, [data?.corridor.id, observationsOpen]);
+  const nextObservationPage = async () => {
+    const id = data?.corridor.id;
+    if (!id || !observationCursor || scheduleLoading) return;
+    setScheduleLoading(true); setScheduleError("");
+    try {
+      let page;
+      try { page = await loadObservationPage(id, observationCursor); }
+      catch (e) {
+        if (!(e instanceof HttpError) || e.status !== 409) throw e;
+        page = await loadObservationPage(id);
+        setScheduleRows(page.observations); setObservationPage(0); setObservationCursor(page.next_cursor);
+        return;
+      }
+      setScheduleRows(old => [...old, ...page.observations.filter(o => !old.some(x => x.id === o.id))]);
+      setObservationCursor(page.next_cursor);
+      setObservationPage(p => p + 1);
+    } catch (e) { setScheduleError(e instanceof Error ? e.message : "Ошибка загрузки"); }
+    finally { setScheduleLoading(false); }
+  };
   useEffect(() => {
     const t = setInterval(() => setClock(Date.now()), 1000);
     return () => clearInterval(t);
@@ -184,7 +200,7 @@ function App() {
     if (!data) return;
     let cancelled = false;
     const keys = new Map<string, [string, string]>();
-    for (const j of data.journeys) {
+    for (const j of data.journeys.filter(j => j.id === selected)) {
       const b = effectiveBinding(j);
       if (b.id && b.version) keys.set(b.id + "@" + b.version, [b.id, b.version]);
     }
@@ -192,21 +208,76 @@ function App() {
       if (geometries[key]) continue;
       geometry(id, version)
         .then((g) => {
-          if (!cancelled) setGeometries((old) => ({ ...old, [key]: g }));
+          if (!cancelled) setGeometries((old) => {
+            const entries = Object.entries(old).filter(([existing]) => existing !== key);
+            return Object.fromEntries([...entries, [key, g]].slice(-16));
+          });
         })
         .catch(() => {});
     }
     return () => {
       cancelled = true;
     };
-  }, [data]);
+  }, [data, selected]);
+  useEffect(() => {
+    if (!favorites.length || !data?.corridor.id || data.corridor.id === "test") return;
+    let alive = true;
+    Promise.all(favorites.map(id => journeyDetail(id).catch(() => null))).then(items => {
+      if (!alive) return;
+      setData(old => old ? {...old, journeys: [...old.journeys, ...items.filter((j): j is NonNullable<typeof j> => !!j && !old.journeys.some(existing => existing.id === j.id))]} : old);
+    });
+    return () => { alive = false; };
+  }, [favorites, data?.corridor.id]);
+  const stationQuery = useMemo(() => {
+    const normalized = query.trim().toLocaleLowerCase("ru");
+    if (!normalized) return "";
+    const mapped = (data?.stationMetadata || []).filter(station => station.name?.toLocaleLowerCase("ru").includes(normalized)).flatMap(station => [station.id, ...station.codes]);
+    return [...new Set([...mapped, ...(data?.stations.features || []).filter(station => station.properties.name.toLocaleLowerCase("ru").includes(normalized)).map(station => station.properties.provider_code)])].join(",");
+  }, [data?.stations, data?.stationMetadata, query]);
+  const searchGeneration = useRef(0);
+  useEffect(() => {
+    if (!data?.corridor.id || data.corridor.id === "test") return;
+    const generation = ++searchGeneration.current;
+    const timer = setTimeout(() => {
+      searchJourneys(data.corridor.id, query, undefined, stationQuery).then(result => {
+        if (generation !== searchGeneration.current) return;
+        setSearchCursor(result.next_cursor);
+        setData(old => {
+          if (!old) return old;
+          const retained = old.journeys.filter(j => j.id === selected || (favorites.includes(j.id) && !result.journeys.some(x => x.id === j.id)));
+          const retainedIds = new Set(retained.map(j => j.id));
+          return {...old, journeys: [...result.journeys.filter(j => !retainedIds.has(j.id)), ...retained]};
+        });
+      }).catch(() => {});
+    }, 250);
+    return () => { clearTimeout(timer); ++searchGeneration.current; };
+  }, [data?.corridor.id, query, stationQuery, selected]);
+  useEffect(() => {
+    if (!selected || data?.corridor.id === "test") return;
+    let alive = true;
+    const refreshSelected = () => activeDetail(selected).then(({journey, position}) => {
+      if (alive) setData(old => old ? {...old, journeys: [...old.journeys.filter(j => j.id !== journey.id), journey], positions: [position]} : old);
+    }).catch(() => {});
+    refreshSelected();
+    const timer = setInterval(refreshSelected, 10000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [selected, data?.corridor.id]);
+  const moreJourneys = () => {
+    if (!searchCursor || !data) return;
+    const cursor = searchCursor, generation = searchGeneration.current;
+    searchJourneys(data.corridor.id, query, cursor, stationQuery).then(result => {
+      if (generation !== searchGeneration.current) return;
+      setSearchCursor(result.next_cursor);
+      setData(old => old ? {...old, journeys: [...old.journeys, ...result.journeys.filter(j => !old.journeys.some(existing => existing.id === j.id))]} : old);
+    }).catch(() => {});
+  };
   const stationNames = useMemo(
     () =>
       new Map(
-        data?.stations.features.map((s) => [
+        [...(data?.stations.features.map((s) => [
           s.properties.provider_code,
           s.properties.name,
-        ]) || [],
+        ] as [string, string]) || []), ...(data?.stationMetadata || []).flatMap(s => s.name ? [s.id, ...s.codes].map(code => [code, s.name!] as [string, string]) : [])],
       ),
     [data],
   );
@@ -248,12 +319,6 @@ function App() {
       Math.min(p, Math.max(0, Math.ceil(observations.length / 100) - 1)),
     );
   }, [observations.length]);
-  useEffect(() => {
-    if (selected && !journeys.some((j) => j.id === selected)) {
-      setSelected(null);
-      setFollow(false);
-    }
-  }, [journeys, selected]);
   const chosen = data?.journeys.find((j) => j.id === selected),
     snap = data?.positions.find((p) => p.journey_id === selected),
     stationFeature = data?.stations.features.find(
@@ -279,7 +344,7 @@ function App() {
         <MapView
           dark={dark}
           stations={mapStations}
-          journeys={journeys}
+          journeys={chosen && !journeys.some(j => j.id === chosen.id) ? [...journeys, chosen] : journeys}
           positions={data?.positions || []}
           geometries={geometries}
           selected={selected}
@@ -320,6 +385,7 @@ function App() {
           <span>Рейсы · {journeys.length}</span>
           <span>{drawerOpen ? "Свернуть ⌄" : "Показать список ⌃"}</span>
         </button>
+        {searchCursor && <button onClick={moreJourneys}>Загрузить ещё рейсы</button>}
         <header>
           <div>
             <small>КАРТА ДВИЖЕНИЯ</small>
@@ -544,7 +610,7 @@ function App() {
               </button>
             );
           })}
-          {(observations.length > 0 || scheduleLoading || scheduleError) && (
+          {data?.corridor.id !== "test" && (
             <details
               className="observations"
               onToggle={(e) => setObservationsOpen(e.currentTarget.open)}
@@ -596,7 +662,7 @@ function App() {
                       </small>
                     </div>
                   ))}
-              {observationsOpen && observations.length > 0 && (
+              {observationsOpen && (observations.length > 0 || observationCursor) && (
                 <div className="observation-pages">
                   <button
                     disabled={observationPage === 0}
@@ -612,9 +678,9 @@ function App() {
                   </span>
                   <button
                     disabled={
-                      (observationPage + 1) * 100 >= observations.length
+                      scheduleLoading || ((observationPage + 1) * 100 >= observations.length && !observationCursor)
                     }
-                    onClick={() => setObservationPage((p) => p + 1)}
+                    onClick={() => (observationPage + 1) * 100 < observations.length ? setObservationPage(p => p + 1) : void nextObservationPage()}
                   >
                     Далее
                   </button>

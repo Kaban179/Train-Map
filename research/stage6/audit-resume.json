@@ -1,0 +1,64 @@
+{
+  "status": "FAIL",
+  "agent": "stage6_security_reaudit",
+  "model": "gpt-6.2-astra",
+  "reasoning": "high",
+  "date": "2026-12-10",
+  "files": {
+    "src/rail_tracker/public_identity.py": "B0E6BB9767DD2CC2A2A529F5EDC72AC38462016D78AF97212667FA4B26F03122",
+    "tools/migrate_public_identity.py": "62089CC4D8766B94FAE4A5E7EDE9E622A7A5E349B71B7ED06B5FF55A9D26EC2D",
+    "src/rail_tracker/public_store.py": "8151E0EB92AA59E3E394D44543497B9B031985E3828453320DA8DF510D166431",
+    "src/rail_tracker/public_collector.py": "EBF44157B0D2121A6BD4EA5DF60A61D69B345CBCF33C191BC205E7272315C095"
+  },
+  "findings": [
+    "Confirmed stop-pattern correction leaves original fingerprint in records: new UID for corrected pattern creates a second identity",
+    "Two stale IdentityBatch objects can commit different IDs for the same journey; exact-key validation is insufficient",
+    "Migration rejects legitimate confirmed stop-pattern changes with stable ID",
+    "Migration reconstructs unproven alias/time cross-products (u@10 -> v@11 invents u@11)"
+  ],
+  "passed": [
+    "Public-only reconstruction rejects foreign DDL and does not copy deleted private SQLite pages",
+    "20 targeted tests passed; synthetic WAL and existing-target checks"
+  ],
+  "limitations": [
+    "Synthetic data only; no live database or provider requests",
+    "Temporary directory cleanup warning on Windows SQLite handle"
+  ],
+  "load": "900-second run interrupted before fixes; no acceptance result",
+  "second_round": {
+    "status": "FAIL",
+    "closed": [
+      "Confirmed fingerprint history",
+      "Stale identity batches",
+      "Accumulated alias/time cross-products"
+    ],
+    "remaining_finding": "Two legacy IDs share the same external key; migration previously confirmed the first ID",
+    "fix_status": "Fixed by grouping candidates before insertion; inserted=0 conflicts=1 unresolved; identity 22 passed; independent repeat audit pending",
+    "migration_sha256": "e53ffea1c19a0b8fbb0c9c45843a1eed30fa03e550b13c1fd5edec72a87c518a"
+  },
+  "dec12_review": {
+    "status": "FAIL before latest repairs; repeat pending",
+    "findings": [
+      "Registry batch copied all records; fixed to indexed read snapshot plus delta, awaiting independent confirmation",
+      "Legacy collision negative external keys were not durable across changed fingerprint; durable negative table added, awaiting audit",
+      "Partially proven ID skipped historical competing claims; repaired, awaiting audit",
+      "External fixture codes versus canonical station IDs; fixture pipeline fixed, production chain requires explicit mock proof"
+    ],
+    "policy": "Chrome-only browser checks enforced in AGENTS commit 189a3a0"
+  },
+  "latest": {
+    "status": "PASS",
+    "reviewer": "stage6_security_reaudit",
+    "model": "gpt-6.2-astra",
+    "reasoning": "high",
+    "tests": 33,
+    "exit_code": 0,
+    "scope": "Identity and migration: durable negative keys, mixed registry aliases, confirmed history, stale batch and public-only copy",
+    "files": {
+      "src/rail_tracker/public_identity.py": "B58374841AE1B4F50AB0FBF7B664012620596B58B86B1CE64462ADC822A6F6F6",
+      "src/rail_tracker/public_store.py": "189A0F770C28FAEA783B596FEBC00AA4F0C471B801CF54D42D11EB274901FB4F",
+      "src/rail_tracker/public_collector.py": "797376FA245F489B5F4E11F0084C6522D94D8A4CB62651D860AED643D7BFDFBC",
+      "tools/migrate_public_identity.py": "3A00D9D949DF57DF58EDDCA50B20DF2A48E78E881272A4968899DFD35779A9ED"
+    }
+  }
+}

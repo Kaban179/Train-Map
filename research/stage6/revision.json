@@ -1,0 +1,183 @@
+{
+  "base": "189a3a0c43f34a599ec81175bcbbcf284e1bd8b4",
+  "date": "2026-12-16",
+  "status": "candidate for acceptance; journal excluded",
+  "files": [
+    {
+      "path": "configs/stage6-fixtures.json",
+      "sha256": "24ec74c8011da810a126a4a72c8abce41139db2a15043c5e723bc6eb505d290d"
+    },
+    {
+      "path": "configs/stage6-kaluga-fixture.json",
+      "sha256": "7aff9e6f95782e6e627105859d26a355aef7a185a4e4f562bf689b324ef0767a"
+    },
+    {
+      "path": "configs/stage6-spb-fixture.json",
+      "sha256": "5573bfeff4f07e2710848b5ba5476eaffcc6c891f04d0fc69c4a5b55bbca6325"
+    },
+    {
+      "path": "contracts/api.ts",
+      "sha256": "12b5a93c37997a89588232163466e7e8c25efd1e4a097d32dfa782de5e971fbc"
+    },
+    {
+      "path": "contracts/openapi.json",
+      "sha256": "78fbcc778298bbeb0235c78704d91be97fc4ff834806e72963eac2dc91f6b202"
+    },
+    {
+      "path": "docs/CONTRACTS.md",
+      "sha256": "f9022aacc47f7413824563881aa1b727b9c5352a0a48fca554389e88a302b5ec"
+    },
+    {
+      "path": "docs/PROJECT_PLAN.md",
+      "sha256": "d0319267b22f305c5bcf44b35120dab817f90fa2f0b55ac95c7a9ec7fa259ff1"
+    },
+    {
+      "path": "docs/api.md",
+      "sha256": "0146ebd9acd4fb3b1a4f1b07d8ea3a43e561545fda3258c370fae88a2ba8dbfa"
+    },
+    {
+      "path": "docs/architecture.md",
+      "sha256": "212cc13f154e8b46a887b4f34e05eeea46c8f819581ebaec64f0f005925daef7"
+    },
+    {
+      "path": "docs/deployment.md",
+      "sha256": "46032a077a4b7186e5bfc8ddd92a6c687888e79577edd613f7aec858b4156c2e"
+    },
+    {
+      "path": "docs/scaling-architecture.md",
+      "sha256": "6f613ca1eaedc5216034870a979e3b6205629927af72e06c48f6889e2b194fb4"
+    },
+    {
+      "path": "docs/scaling-plan.md",
+      "sha256": "c3bef75a69c02054eab9fcf3a8492e4c0dc9000773508364abd88a836113f848"
+    },
+    {
+      "path": "docs/verification-history.md",
+      "sha256": "a8559338f69275051348adf558755a358c4c3e299fe2662537bf350c535e6890"
+    },
+    {
+      "path": "frontend/src/MapView.tsx",
+      "sha256": "207f64dade3b6d2dbf48aea0f271b8b129ea40dac546ac0289a8acb6f54cff32"
+    },
+    {
+      "path": "frontend/src/api.ts",
+      "sha256": "4142f9e06b59f4c8993cf8cf0e326415767e3fe24a22d9f296121fc739e4e4a9"
+    },
+    {
+      "path": "frontend/src/main.tsx",
+      "sha256": "ba982bc50c638a27f6c5e5e32986e9b009bd19a88096a98a6aab5b90246d81f8"
+    },
+    {
+      "path": "frontend/tests/api.test.mjs",
+      "sha256": "c7b1676fd21bb070b5a7351add2c315194560dd9b420b540f3821af00a8badba"
+    },
+    {
+      "path": "pyproject.toml",
+      "sha256": "5c4c9f88ec008f903c5ae7749747cd6c435fb9ab63525e836486bae4364f4d59"
+    },
+    {
+      "path": "src/rail_tracker/contracts.py",
+      "sha256": "eaa88b58fa9fcd2f46ee2ae9ba60aa8623b7191edb8127779aa1d8fdedcf80d8"
+    },
+    {
+      "path": "src/rail_tracker/public_api.py",
+      "sha256": "ff584f260953ebf82909dcb8ab0496f561d174adb26c98237944f2d0569669e8"
+    },
+    {
+      "path": "src/rail_tracker/public_bindings.py",
+      "sha256": "95e4247f9d26b56f6bbbc23518eab91f6a2129b9098e3645ef9157a351ea97b3"
+    },
+    {
+      "path": "src/rail_tracker/public_catalog.py",
+      "sha256": "8f342f593788369337ebbb0149a954375a8affe714dad39ea34bc43f95bcd6ce"
+    },
+    {
+      "path": "src/rail_tracker/public_collector.py",
+      "sha256": "797376fa245f489b5f4e11f0084c6522d94d8a4cb62651d860aed643d7bfdfbc"
+    },
+    {
+      "path": "src/rail_tracker/public_config.py",
+      "sha256": "3f9d3cd17599f6ebacc03e39f46855a3784b4ad18b5953874fd5cbaee421a70f"
+    },
+    {
+      "path": "src/rail_tracker/public_core.py",
+      "sha256": "ebc4e05b74693b1a6e36f81f1a84de986ac3487b2e7d706ba746727ca441bc40"
+    },
+    {
+      "path": "src/rail_tracker/public_geometry.py",
+      "sha256": "a159d29aac04bd0023ef672a395628f9efc79a07f8e34238127db6fe978f0d09"
+    },
+    {
+      "path": "src/rail_tracker/public_identity.py",
+      "sha256": "b58374841ae1b4f50ab0fbf7b664012620596b58b86b1ce64462adc822a6f6f6"
+    },
+    {
+      "path": "src/rail_tracker/public_normalize.py",
+      "sha256": "e0ba9bc10ac507e610dd5219ebe10c8c40a700a9b7e66c7f26a8b4eca1c9c7ec"
+    },
+    {
+      "path": "src/rail_tracker/public_query.py",
+      "sha256": "c733209c16ebdf54406b7e049ffb359ba9aef9d66a459d592134c38d0ea5f222"
+    },
+    {
+      "path": "src/rail_tracker/public_scheduler.py",
+      "sha256": "390a94bff6da082d1368eae178d1906a175fe9c2512bb717babf534ec75a2d4a"
+    },
+    {
+      "path": "src/rail_tracker/public_segments.py",
+      "sha256": "4995784735ea1cff78f49ee36e6662bc48de4979e403cbfc09ac68f89c6085ce"
+    },
+    {
+      "path": "src/rail_tracker/public_store.py",
+      "sha256": "189a0f770c28faea783b596febc00aa4f0c471b801cf54d42d11eb274901fb4f"
+    },
+    {
+      "path": "src/rail_tracker/quota.py",
+      "sha256": "85300056f78a0105ada0fdba0c155a54187c97f248a8b64bd760c9ecfc0b9aae"
+    },
+    {
+      "path": "tests/test_public_daily_integration.py",
+      "sha256": "02b5274324bcef2d54361a677f803cef5ee6243cb2b7285f8ebb74dd34fd2cc3"
+    },
+    {
+      "path": "tests/test_public_normalize.py",
+      "sha256": "73cd0506ba73d2c0f557f5a4452e786ffadc15076df857ee74866f2087741f7b"
+    },
+    {
+      "path": "tests/test_public_scheduler.py",
+      "sha256": "eeeae5404f8de31ba6f9eb71ca970f8ee4fec60aedee22ac9cbdf9f59e2b8bb7"
+    },
+    {
+      "path": "tests/test_stage6_catalog.py",
+      "sha256": "736edd5f982c2dbad7bdae0d1c893a79f4cdaa7d15a95cedf55517d2219fc0e2"
+    },
+    {
+      "path": "tests/test_stage6_geometry.py",
+      "sha256": "a2e56c7db4dce2b57b5ba783dcd56013e7674877ea1a8ac7d8443a939c138ba6"
+    },
+    {
+      "path": "tests/test_stage6_identity.py",
+      "sha256": "76a4b291941eefa9a339ad0f593ae07166bc2115bd93288d296be404169ef4cb"
+    },
+    {
+      "path": "tests/test_stage6_queue.py",
+      "sha256": "1a223937d7d9c32d5787ac2720f9c319be7444ac6efa816886c2b761a88e62a1"
+    },
+    {
+      "path": "tests/test_stage6_viewport.py",
+      "sha256": "24ccc2e17f5b3e1282e4bdd636025bea7d5d1892e347a59c637522ca262773b0"
+    },
+    {
+      "path": "tools/migrate_public_identity.py",
+      "sha256": "3a00d9d949df57df58eddca50b20df2a48e78e881272a4968899dfd35779a9ed"
+    },
+    {
+      "path": "tools/stage6_load.py",
+      "sha256": "5f13487db6f709a4198803ff266caa1f052631eac7d4faf0292db391a00ec3e4"
+    },
+    {
+      "path": "tools/stage6_pipeline.py",
+      "sha256": "57c28b3e492b70eb2f0e6647aea032792c5d7b8b98767cf43986abdec60ebfd9"
+    }
+  ]
+}

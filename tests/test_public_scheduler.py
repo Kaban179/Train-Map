@@ -1,8 +1,34 @@
 from datetime import datetime, timedelta, timezone
 
 from rail_tracker.public_config import load_corridors
-from rail_tracker.public_scheduler import due_dates, groups_for_date, run_once
+from rail_tracker.public_scheduler import due_dates, groups_for_date, job_matches_date, run_once
 from rail_tracker.public_store import PublicStore
+
+
+def test_rolling_jobs_follow_local_date_and_preload():
+    job = {'source': 'yandex', 'date_mode': 'rolling'}
+    corridor = {'timezone': 'UTC', 'preload_hour': 18, 'jobs': [job]}
+    before = datetime(2026, 12, 31, 17, tzinfo=timezone.utc)
+    assert [str(d) for d in due_dates(corridor, before, set())] == ['2026-12-31']
+    after = before + timedelta(hours=1)
+    days = due_dates(corridor, after, set())
+    assert [str(d) for d in days] == ['2026-12-31', '2027-01-01']
+    assert all(job_matches_date(job, day) for day in days)
+    assert [str(d) for d in due_dates(corridor, after + timedelta(hours=7), {'2027-01-01'})] == []
+
+
+def test_fixed_job_never_enriches_completed_other_date(tmp_path, monkeypatch):
+    import sqlite3
+    now = datetime(2026, 12, 31, 10, tzinfo=timezone.utc)
+    corridor = dict(load_corridors()[0], timezone='UTC', preload_hour=23, thread_limit=0)
+    monkeypatch.setattr('rail_tracker.public_scheduler.collect', lambda *args, **kwargs: 'revision')
+    state, store = tmp_path / 'state', PublicStore(tmp_path / 'public')
+    run_once(state, None, store, [corridor], lambda _: None, now=now)
+    previous = (now - timedelta(days=1)).date().isoformat()
+    with sqlite3.connect(state) as db:
+        db.execute('INSERT INTO slices VALUES (?, ?, ?, 1)', (corridor['id'], previous, now.isoformat()))
+    corridor.update(thread_limit=1, jobs=[dict(id='fixed', source='yandex', dates=[previous], discovery_nodes=['x'], budget=1)])
+    assert run_once(state, None, store, [corridor], lambda _: None, now=now) == []
 
 
 def test_dates_and_groups():

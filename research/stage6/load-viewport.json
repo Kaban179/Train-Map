@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-16",
+  "exit_code": 0,
+  "seconds": 904.8,
+  "stdout": "{\"seconds\": 901.1220062999928, \"clients\": 100, \"requests\": 87441, \"traversal_errors\": 0, \"request_errors\": 0, \"request_error_percent\": 0.0, \"first_request_p95_ms\": 833.7597999925492, \"traversal_p95_ms\": 58.25180000101682, \"request_p95_ms\": 57.895099991583265, \"http_requests\": 87441, \"mean_bytes\": 16549.07649729532, \"cpu_seconds\": 528.953125, \"peak_rss_bytes\": 142094336, \"candidates_max\": 100, \"upstream_attempts\": 0, \"journeys\": 1000}\n",
+  "stderr": "",
+  "changed_dependencies": []
+}

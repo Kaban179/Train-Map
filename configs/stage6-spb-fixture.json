@@ -1,0 +1,1 @@
+{"number":"fixture-spb","transport_type":"train","uid":"fixture-spb","start_date":"2026-01-01","stops":[{"station":{"code":"m"},"departure":"2026-01-01T10:00:00Z"},{"station":{"code":"j"},"arrival":"2026-01-01T11:00:00Z","departure":"2026-01-01T11:01:00Z"},{"station":{"code":"p"},"arrival":"2026-01-01T12:00:00Z"}]}
