@@ -1,7 +1,7 @@
 {
   "date": "2026-12-25",
   "base": "e26faa6206887ae3cac87fd24ee1e7dd6ae5262f",
-  "status": "PASS code/docs; runtime recovery separate",
+  "status": "PASS limited follow fix/code/docs; live recovery separate",
   "files": [
     {
       "path": "docs/scaling-architecture.md",
@@ -13,32 +13,42 @@
     },
     {
       "path": "frontend/src/MapView.tsx",
-      "sha256": "7a9b0633705e6478e79570cf7e53929065e967634b2ebfb8743661e265a34710"
+      "sha256": "8e3b560023d7fbfd57a11f8f3f081a99e9a463720001b31baabc33e38b0f093d"
     },
     {
       "path": "frontend/src/follow.ts",
-      "sha256": "d41848b83520713988932ecfa79d7c36661597938bbccb740afb55bb67739717"
+      "sha256": "2b6a3e28f0c6839022adcf14484d73d2b54f845fdbc4eecca9c934226a9ba27b"
     },
     {
       "path": "frontend/tests/follow.test.mjs",
-      "sha256": "5ca5c8e3125ac1a25afc3d49614537e386375b0cfe14a38d62f6a16726010458"
+      "sha256": "adb8d6a7ef6895d116821b86b595d25932db08b5aecaf2a1a4920a2b0e7e6121"
     }
   ],
   "tests": {
-    "frontend_passed": 16,
+    "frontend_passed": 17,
     "frontend_exit_code": 0,
-    "build": "tsc/Vite subprocess exit0,15.8seconds",
-    "build_exit_code": 0
+    "build_exit_code": 0,
+    "build": "executor pnpm.cmd build completed exit0"
   },
   "scope": "10% viewport margin and accepted marker update policy; no backend/API changes",
   "limitations": [
-    "Live recovery still collecting station pages; not a new geographic coverage claim"
+    "Follow regression models20events/no-abort, not a real two-page asynchronous browser traversal",
+    "First large follow camera jump updates viewport on next10s timer",
+    "Live recovery evidence kept separately in ignored data/stage55/stage6-runtime-check.json"
   ],
   "reviewer": {
     "agent": "runtime_dec25_review",
     "model": "gpt-6.1-terra",
     "reasoning": "medium",
-    "verdict": "PASS frozen5files"
+    "verdict": "PASS original margin5files and subsequent follow fix3files"
   },
-  "journal_sha256": "84e308f72bb87bf04e936840f79b983786ad3a2511f37fcfd7f7ae57b800361f"
+  "journal_sha256": "1f47c84bbcb1d6ff17ed1e9690f64cd7a77fad16f63ff8f312f1ec907ce4b5f1",
+  "astra63_audit": {
+    "model": "gpt-6.3-astra",
+    "reasoning": "xhigh",
+    "finished_moscow": "2026-12-25 23:55",
+    "revision": "9bcd0ed",
+    "verdict": "FAIL: follow jumpTo/moveend could restart local viewport fetch each frame; identity/data-only directions/public boundary/margin passed",
+    "fix": "followCamera eventData distinguishes programmatic follow moves; independent Terra PASS 3/3 SHA after checking installed event propagation"
+  }
 }

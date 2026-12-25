@@ -195,3 +195,5 @@
 - Исполнитель viewport_margin_fix и независимый runtime_dec25_review — отдельные Terra medium; координатор /root.
 - Независимая проверка исправления и документации: PASS; 16 frontend-тестов, TypeScript/Vite exit 0.
 - Ревизия и ограничения — [результат](../research/stage6/dec25.json); live-сбор восстанавливается отдельно.
+- Astra 6.3 xhigh завершила аудит в 23:55: FAIL ревизии 9bcd0ed из-за follow/moveend overfetch.
+- Исправлен eventData-guard; отдельная Terra medium: PASS новой ревизии, 17 тестов/build 0; браузерная пагинация не проверена.

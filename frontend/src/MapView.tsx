@@ -14,6 +14,7 @@ import {
   verifiedBinding,
   bulkUpdateInterval,
   paddedViewport,
+  shouldRefreshOnMove,
 } from "./follow";
 import "maplibre-gl/dist/maplibre-gl.css";
 type Props = {
@@ -431,7 +432,10 @@ export default function MapView(props: Props) {
         lastBulk = 0;
       }
     };
-    m.on("moveend", refreshViewport);
+    const onViewportMove = (event: { followCamera?: boolean }) => {
+      if (shouldRefreshOnMove(event)) refreshViewport();
+    };
+    m.on("moveend", onViewportMove);
     const viewportTimer = window.setInterval(refreshViewport, 10000);
     refreshViewport();
 
@@ -595,7 +599,7 @@ export default function MapView(props: Props) {
     return () => {
       cancelAnimationFrame(frame);
       m.off("zoom", updateMarkerVisibility);
-      m.off("moveend", refreshViewport);
+      m.off("moveend", onViewportMove);
       clearInterval(viewportTimer);
       controller?.abort();
       marker?.remove();

@@ -15,8 +15,11 @@ export type Camera = {
   getZoom(): number;
   project(coord: Coord): { x: number; y: number };
   unproject(point: [number, number]): { lng: number; lat: number };
-  jumpTo(options: { center: Coord; zoom: number }): unknown;
+  jumpTo(options: { center: Coord; zoom: number }, eventData?: { followCamera: boolean }): unknown;
 };
+export function shouldRefreshOnMove(event: { followCamera?: boolean }): boolean {
+  return event.followCamera !== true;
+}
 export function verifiedBinding(
   j:
     { geometry_id: string | null; geometry_version: string | null } | undefined,
@@ -58,7 +61,7 @@ export function updateFollow(
     pt.x + size.width / 2 - targetX,
     pt.y + size.height / 2 - targetY,
   ]);
-  camera.jumpTo({ center: [center.lng, center.lat], zoom });
+  camera.jumpTo({ center: [center.lng, center.lat], zoom }, { followCamera: true });
   return true;
 }
 export function frozenPosition(
