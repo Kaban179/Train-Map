@@ -5,7 +5,15 @@ import {
   frozenPosition,
   verifiedBinding,
   bulkUpdateInterval,
+  paddedViewport,
 } from "../src/follow.ts";
+test("viewport includes a margin while respecting geographic limits", () => {
+  assert.deepEqual(paddedViewport(30, 50, 40, 60), [29, 49, 41, 61]);
+  assert.deepEqual(paddedViewport(-179, -89, 179, 89), [-180, -90, 180, 90]);
+  assert.equal(paddedViewport(NaN, 0, 1, 1), null);
+  assert.equal(paddedViewport(10, 0, 9, 1), null);
+  assert.equal(paddedViewport(200, 0, 210, 1), null);
+});
 test("camera uses unobscured frame and never follows manual or unavailable positions", () => {
   const calls = [];
   const map = {

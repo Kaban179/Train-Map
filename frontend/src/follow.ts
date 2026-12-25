@@ -1,4 +1,10 @@
 export type Coord = [number, number];
+export function paddedViewport(west: number, south: number, east: number, north: number): [number, number, number, number] | null {
+  if (![west, south, east, north].every(Number.isFinite) || west >= east || south >= north) return null;
+  const dx = (east - west) * 0.1, dy = (north - south) * 0.1;
+  const result: [number, number, number, number] = [Math.max(-180, west - dx), Math.max(-90, south - dy), Math.min(180, east + dx), Math.min(90, north + dy)];
+  return result[0] < result[2] && result[1] < result[3] ? result : null;
+}
 export type Padding = {
   left: number;
   right: number;

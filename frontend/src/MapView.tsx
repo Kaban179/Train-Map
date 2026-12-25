@@ -13,6 +13,7 @@ import {
   frozenPosition,
   verifiedBinding,
   bulkUpdateInterval,
+  paddedViewport,
 } from "./follow";
 import "maplibre-gl/dist/maplibre-gl.css";
 type Props = {
@@ -393,9 +394,9 @@ export default function MapView(props: Props) {
     const refreshViewport = async () => {
       if (import.meta.env.DEV && new URLSearchParams(location.search).get("fixture") === "1") return;
       const bounds = m.getBounds();
-      const west = Math.max(-180, bounds.getWest()), east = Math.min(180, bounds.getEast());
-      const south = Math.max(-90, bounds.getSouth()), north = Math.min(90, bounds.getNorth());
-      if (west > east || south > north) return;
+      const viewport = paddedViewport(bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth());
+      if (!viewport) return;
+      const [west, south, east, north] = viewport;
       const aggregate = m.getZoom() < RAIL_MIN_ZOOM;
       const key = [west, south, east, north].map(x => x.toFixed(3)).join(",") + aggregate;
       const id = ++generation;
